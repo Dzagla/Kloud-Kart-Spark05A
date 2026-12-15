@@ -1,0 +1,12 @@
+.env
+*.pyc
+__pycache__/
+.ipynb_checkpoints/
+
+Kloud_Kart_Assignment.md
+GUIDE.md
+resources_05A/
+plan.md
+
+work/.ipynb_checkpoints/
+work/gen_full.log 
