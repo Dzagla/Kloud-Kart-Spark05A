@@ -28,7 +28,7 @@ LIMIT 10;
 **What a healthy run looks like:**
 - Untuned full `build` (`history`, 107.9M events + 5.31M order lines): **~13–14 minutes** (`818.3 s` baseline) with reconciliation output `events: 107,923,388 = 107,493,310 + 430,078` and `order_lines: 5,310,290 = 5,089,479 + 220,811`.
 - Single-month rerun (`month YYYY-MM`): **< 3 minutes** (target); on `dev`, ~38–52 s.
-- **When to treat as stuck:** Check `ps aux | grep pipeline.py` and the Spark UI (`http://localhost:4042/api/v1/applications`). If no Spark stage/task has advanced for **> 10 minutes** or memory is thrashing in `docker stats`, treat the job as hung.
+- **When to treat as stuck:** Check `ps aux | grep pipeline.py`, the live Spark UI (`http://localhost:4040/api/v1/applications`, or `4041` for a second session), and completed jobs in the Spark History Server (`http://localhost:18080`). If no Spark stage/task has advanced for **> 10 minutes** or memory is thrashing in `docker stats`, treat the job as hung.
 
 ---
 
@@ -75,7 +75,13 @@ spark-submit /home/jovyan/work/pipeline.py month 2025-03
 
 Confirm after completion:
 1. Check `run_log` shows `ok` and `raw = curated + rejected` balanced.
-2. Confirm monthly counts look sane and only 1 partition changed in `.snapshots`:
+2. **CRITICAL — Re-apply Finance corrections (and `promo`):** `month YYYY-MM` replaces `[YYYY-MM-01, next_month-01)` directly from the raw exports, which **silently reverts** any Finance corrections applied to lines in that month (`correction_reason` and `discount_ghs` fixes). After any `month YYYY-MM` rerun (and after any `build`), you **must** re-run:
+   ```bash
+   spark-submit /home/jovyan/work/pipeline.py corrections
+   spark-submit /home/jovyan/work/pipeline.py promo
+   ```
+   **Warning on tag preservation:** Do **not** run `corrections` twice back-to-back without a `build` in between—re-running `corrections` directly on an already-corrected table overwrites the `pre_corrections` tag with an already-corrected snapshot (`pipeline.py` skips re-tagging `pre_corrections` if `current_snapshot` already equals `post_corrections`, but a partial `month` rerun creates a new snapshot so `pre_corrections` would capture a half-corrected table). For full audit reproducibility across months, run `build` -> `evolve` -> `corrections` -> `promo`.
+3. Confirm monthly counts look sane and only 1 partition changed in `.snapshots`:
    ```sql
    SELECT date_format(order_ts, 'yyyy-MM') AS m, count(*) AS rows
    FROM lake.kk.order_lines

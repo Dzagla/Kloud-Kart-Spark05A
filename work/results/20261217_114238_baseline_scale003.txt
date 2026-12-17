@@ -1,0 +1,5 @@
+ Container 05a-pandas-run-cea982198347 Creating 
+ Container 05a-pandas-run-cea982198347 Created 
+reading 9,199 files from /home/jovyan/data/scale_003/clickstream
+
+exit=137

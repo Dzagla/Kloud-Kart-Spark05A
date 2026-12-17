@@ -1,0 +1,16 @@
+command: corrections
+started: 2026-12-17T11:25:56
+machine: Spark container: 4 CPUs / 6 GB
+dataset: history (/home/jovyan/data/history, ns=kk)
+
+[corrections] raw=1891, deduped=1889 (dups_removed=2), unmatched=5, matched=1884
+[corrections] WARNING: 1,884 rows still have correction_reason set (e.g. after partial month rerun); keeping existing 'pre_corrections' tag so original pre-correction baseline is preserved.
+corrections merged. before=681510873046280651 after=2345005910290815880
+Show it:  SELECT ... FROM lake.kk.order_lines VERSION AS OF 'pre_corrections'   vs   VERSION AS OF 'post_corrections'
+  {'tag': 'pre_corrections', 'lines': 5089479, 'total_discount_ghs': Decimal('113329123.69'), 'net_revenue_ghs': Decimal('5822710682.59')}
+  {'tag': 'post_corrections', 'lines': 5089479, 'total_discount_ghs': Decimal('113676706.20'), 'net_revenue_ghs': Decimal('5822403556.78')}
+  {'correction_reason': 'promo discount not recorded on app orders', 'n': 1884, 'disc': Decimal('347582.51')}
+corrections: 35.6 s
+
+status: ok
+seconds: 35.8

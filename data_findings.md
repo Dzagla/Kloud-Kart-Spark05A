@@ -1,6 +1,6 @@
 # Data findings — Kloud Kart
 
-Evidence queries live in [work/01_diagnosis.ipynb](file:///c:/Users/DonatusZagla/Desktop/NSS/DE05/Labs/05A/work/01_diagnosis.ipynb) (developed on `/home/jovyan/data/dev` and verified on the full 2.1 GB `/home/jovyan/data/history` export).
+Evidence queries live in [work/01_diagnosis.ipynb](work/01_diagnosis.ipynb) (developed on `/home/jovyan/data/dev` and verified on the full 2.1 GB `/home/jovyan/data/history` export).
 
 ## Summary
 
@@ -101,7 +101,8 @@ Ranked by **distortion to Nana's promotion metrics** (conversion funnel, orders,
 | Apparent problem | Why it looks wrong | Why it is actually fine |
 |---|---|---|
 | `11,637` order lines with `unit_price_ghs = 0.00` | Zero unit price looks like missing/corrupt pricing | Every single one has `promo_code = 'FREEGIFT'`, `quantity = 1`, `discount_ghs = 0.00` (legitimate free-gift promo lines) |
-| Customer `100001` / `C0100001` (`35,637` lines, `2.25B GHS`) | Single customer accounts for `11,849` orders and huge quantities (`170–200` units/line) | Legitimate wholesale/reseller account across both eras (`delivered` orders, valid products/prices); causes task skew (ADR 004), not bad data |
+| Customer `100001` / `C0100001` (`35,637` lines, `2.25B GHS`) | Single customer accounts for `11,849` orders and huge quantities (`170–200` units/line) | Legitimate wholesale/reseller account across both eras (`delivered` orders, valid products/prices); causes task skew ([ADR-004](decisions/ADR-004-uneven-work.md)), not bad data |
+| Best-selling SKUs (`10846` = `13.48%` of events; `10043` = `10.84%`) | `product_id = 10846` (`14.49M` events, `734,770` order lines, `210.32M GHS`) & `10043` (`11.65M` events) dominate traffic | Genuine runaway best-selling items (`Ankara House Accessorie N231` and `Samsung Smartphone Q52`); handled as skew via `F.broadcast(products)` and AQE ([ADR-004](decisions/ADR-004-uneven-work.md)), not corrupt exports |
 | Black Friday / Nov–Dec order spikes (`2025-11-28`: `17,989` lines/day) | Daily volume jumps sharply above normal ~4,000 orders/day | Real seasonal Black Friday and holiday traffic |
 | `135,519` (`dev`) / `search` events with `product_id = NULL` | Missing product foreign key in clickstream | `100%` of `search` events have `product_id = NULL` by design (search queries aren't tied to one product) |
 | `11.05M` legacy & `22.73M` platform events without logged-in customer | `NULL` (legacy) or `0` (platform) `customer_id` | Anonymous/guest storefront browsing (`0` on `purchase` events); normalized `0 -> NULL` |

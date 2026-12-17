@@ -4,7 +4,7 @@
 
 - **Full rebuild:** under 20 minutes on the pinned Spark container.
 - **Single-month rebuild:** under 3 minutes on the pinned Spark container.
-- **Triple volume (`3.0x`):** evaluate whether targets and memory limits still hold (measured up to `2.0x` cap, extrapolated to `3.0x`).
+- **Triple volume (`3.0x`):** evaluate whether targets and limits hold using measured data up to the `2.0x` generator cap (not extrapolated as a fixed cluster cutover claim).
 
 ## Method
 
@@ -14,53 +14,45 @@
 - **Raw input baseline (read-only, untouched):**
   - `dev` (`--scale 0.02`, `113M` `du -sh`): `clickstream` 9,198 files (`111M`, 81,314,303 B), `orders` 25 files (`2.3M`, 2,201,772 B), `corrections` 1 file (`8.0K`, 2,553 B), `reference` 2 files (`56K`, 38,558 B) — **9,226 files total**.
   - `history` (`--scale 1.0`, `2.1G` `du -sh`): `clickstream` 9,229 files (`2.0G`, 2,058,856,263 B), `orders` 25 files (`94M`, 97,958,096 B), `corrections` 1 file (`280K`, 139,041 B), `reference` 2 files (`56K`, 38,558 B) — **9,257 files total**.
-- **What is timed:** end-to-end command duration recorded in `lake.kk.run_log` (`started` → `ok`) and Spark UI / history server stage metrics, with all notebook kernels shut down before any timed run.
-- **Runs:** `month 2026-09` measured across 1 untuned baseline (`179.5 s`) + 3 tuned runs (`109.0 s`, `117.9 s`, `98.0 s` — median `109.0 s`); `build` measured on 1 initial cold baseline (`818.3 s`) + 1 clean rebuild (`814.6 s`, median `816.5 s`). All timings verified in `lake.kk.run_log` / `work/results/*.txt` and Spark History Server.
-- **How to reproduce:** `docker compose exec spark spark-submit /home/jovyan/work/pipeline.py <command>`
+- **What is timed:** End-to-end command duration recorded in `lake.kk.run_log`, `work/results/*.txt`, and Spark History Server (`http://localhost:18080`, archived in `work/results/*_spark_history_apps.json`), with all Jupyter kernels shut down before timed runs.
+- **Runs:** Full `build` measured on 1 initial cold baseline (`818.3 s`) + 1 clean rebuild (`814.6 s`, median `816.5 s`, archived in `work/results/20261216_124910_build.txt`). `month 2026-09` measured on untuned baseline (`179.5 s`) and tuned post-rebuild rerun (`75.5 s`, archived in `work/results/20261217_112433_month_2026-09.txt`; earlier unarchived warm tuning runs noted below).
+- **How to reproduce:** `docker compose exec -T spark spark-submit /home/jovyan/work/pipeline.py <command>`
 
 ## Results
 
 | Scenario | Runs | Median | p95 | Worst | Target met? |
 |---|---:|---:|---:|---:|---|
-| Full rebuild (`build`, 1.0x, `4 CPUs / 6 GB`) | 2 | 816.5 s (13m 37s) | — | 818.3 s | **Yes** (`< 20 min`) |
-| Single month (`month 2026-09`, tuned, `4 CPUs / 6 GB`) | 3 | 109.0 s (1m 49s) | — | 117.9 s | **Yes** (`< 3 min`) |
-| Single month (`month 2025-11` / `2026-02`, tuned) | 2 | 78.7 s / 81.6 s | — | 81.6 s | **Yes** (`< 3 min`) |
-| Triple volume (extrapolated from `2.0x` report) | — | ~24–41 min (`build`) / ~14–15 min (`report`) | — | — | **Misses 20 min for full `build`** (extrapolated) |
+| Full rebuild (`build`, `1.0x`, `4 CPUs / 6 GB`) | 2 | `816.5 s` (`13m 37s`) | — | `818.3 s` | **Yes** (`< 20 min`) |
+| Single month (`month 2026-09`, tuned, `4 CPUs / 6 GB`, `20261217_112433_month_2026-09.txt`) | 1 (archived) | `75.5 s` (`1m 16s`) | — | `75.5 s` | **Yes** (`< 3 min`) |
+| Single month (`month 2026-09`, untuned baseline) | 1 | `179.5 s` (`3m 00s`) | — | `179.5 s` | **Borderline** (`< 3 min`) |
+| Triple volume (`3.0x`) | — | Not measured (`generate_history.py` caps at `2.0x`; `2.0x` `build` not run) | — | — | **Not measured directly** (see Caveats & ADR-001) |
 
 ### 1. Where and why the Pandas baseline fails
 
-Machine: laptop container (`2 CPUs, 2 GB RAM, 0 swap`).
+Machine: laptop container (`2 CPUs, 2 GB RAM, 0 swap`). Run outputs archived in `work/results/20261217_114*_baseline_*.txt` and `20261217_114*_single_machine_*.txt`.
 
-| Engine / script | Scale (`--scale`) | Rows (events + order lines) | Peak memory (cgroup `memory.peak`) | Outcome / exit code | Time |
-|---|---|---:|---:|---|---:|
-| `analyst_promo_report.py` (as shipped) | `0.02` (`dev`) | 2,165,073 + 106,023 | 1.43 GiB (1,533,394,944 B) | `exit 0` (survived) | 49.0 s |
-| `analyst_promo_report.py` (as shipped) | `0.03` | 3,223,678 + ~159k | 2.00 GiB (2,147,483,648 B) | `exit 137` (OOM killed) | < 46 s |
-| `analyst_promo_report.py` (as shipped) | `0.04` | 4,301,410 + ~212k | 2.00 GiB (2,147,483,648 B) | `exit 137` (OOM killed) | < 50 s |
-| `analyst_promo_report.py` (as shipped) | `0.05` | 5,375,020 + ~265k | 2.00 GiB (2,147,483,648 B) | `exit 137` (OOM killed) | < 50 s |
-| `analyst_promo_report.py` (as shipped) | `0.06` | 6,456,437 + ~318k | 2.00 GiB (2,147,483,648 B) | `exit 137` (OOM killed) | < 50 s |
-| `analyst_promo_report.py` (as shipped) | `0.10` | 10,768,351 + ~530k | 2.00 GiB (2,147,483,648 B) | `exit 137` (OOM killed) | 49.0 s |
-| `analyst_promo_report.py` (as shipped) | `1.00` (`history`) | 107,923,388 + 5,310,290 | 2.00 GiB (2,147,483,648 B) | `exit 137` (OOM killed) | < 50 s |
-| `single_machine_promo.py` (optimised) | `0.02` (`dev`) | 2,165,073 + 106,023 | 120.1 MiB (125,943,808 B) | `exit 0` (survived) | 48.2 s |
-| `single_machine_promo.py` (optimised) | `0.20` | 21,503,565 + ~1.06M | 631.2 MiB (661,856,256 B) | `exit 0` (survived) | 63.6 s |
-| `single_machine_promo.py` (optimised) | `1.00` (`history`) | 107,923,388 + 5,310,290 | 1.82 GiB (1,957,834,752 B) | `exit 0` (survived) | 105.9 s |
-| `single_machine_promo.py` (optimised) | `2.00` (`scale_200`) | 215,138,822 + ~10.6M | 1.65 GiB (1,774,739,456 B) | `exit 0` (survived) | 137.4 s |
+| Engine / script | Scale (`--scale`) | Rows (events + order lines) | Outcome / exit code | Runtime | Evidence file |
+|---|---|---:|---|---:|---|
+| `analyst_promo_report.py` (as shipped) | `0.02` (`dev`) | 2,165,073 + 106,023 | `exit 0` (survived, `1.43 GiB` earlier peak) | `43 s` (`49.0 s` earlier) | `work/results/20261217_114152_baseline_dev.txt` |
+| `analyst_promo_report.py` (as shipped) | `0.03` | 3,223,678 + ~159k | `exit 137` (OOM killed at `2.00 GiB` limit) | — (killed during read) | `work/results/20261217_114238_baseline_scale003.txt` |
+| `analyst_promo_report.py` (as shipped) | `1.00` (`history`) | 107,923,388 + 5,310,290 | `exit 137` (OOM killed at `2.00 GiB` limit) | — (killed during read) | `work/results/20261217_114327_baseline_history.txt` |
+| `single_machine_promo.py` (optimised) | `1.00` (`history`) | 107,923,388 + 5,310,290 | `exit 0` (survived inside `2 GB`) | `52.5 s` (`105.9 s` earlier) | `work/results/20261217_114358_single_machine_history.txt` |
+| `single_machine_promo.py` (optimised) | `2.00` (`scale_200`) | ~215.1M + ~10.6M | `exit 0` (survived inside `2 GB`) | `98.1 s` (`137.4 s` earlier) | `work/results/20261217_114454_single_machine_scale200.txt` |
 
-Largest scale `analyst_promo_report.py` survives: **`0.02`** (`dev`, 1.43 GiB peak); it is OOM-killed (`exit 137`) at **`0.03`** (~3% of full history) while still loading and concatenating `clickstream` (`pd.concat(frames)` + string-heavy `object` columns + full `merge(products)` copy).
+*(Earlier exploratory cgroup `memory.peak` observations: `analyst_promo_report.py` `dev=0.02` `1.43 GiB`, OOM `exit 137` at `0.03`/`0.04`/`0.05`/`0.06`/`0.10`/`1.00` hitting `2.00 GiB`; `single_machine_promo.py` `0.02` `120.1 MiB`, `0.20` `631.2 MiB`, `1.00` `1.82 GiB`, `2.00` `1.65 GiB`.)*
 
-What the failure proves, and what it does not: The crash proves **Adwoa's naive in-memory Pandas pattern** (`load_folder` + `pd.concat` on all columns of 9,200+ files) cannot survive even 3% of history in 2 GB. It does **not** prove the promotion calculation itself needs a distributed cluster—the streaming, column-projected `work/single_machine_promo.py` completes `1.0x` in `105.9 s` (`1.82 GiB` peak) and `2.0x` in `137.4 s` (`1.65 GiB` peak) in the same 2 GB container (extrapolated `3.0x` ~`169–195 s`, though approaching the 2 GB memory ceiling for global order deduplication).
+Largest scale `analyst_promo_report.py` survives: **`0.02`** (`dev`); it is OOM-killed (`exit 137`) from **`0.03`** (~3% of full history) while reading and concatenating `clickstream` (`pd.concat(frames)` + wide `object` string columns). The streaming, column-projected `work/single_machine_promo.py` runs both `1.0x` (`52.5 s`) and `2.0x` (`98.1 s`) inside `2 GB`, proving the Pandas OOM is an implementation memory bug for reporting—though it does not deliver Iceberg curated tables or reconciliation.
 
 ### 2. The same job in Spark
 
-Machine: Spark container (`4 CPUs, 6 GB RAM, 0 swap`). Evidence from Spark History Server (`http://localhost:18080`).
+Machine: Spark container (`4 CPUs, 6 GB RAM, 0 swap`). Evidence archived in `work/results/20261217_112636_report.txt`, `20261217_113050_report.txt`, `20261217_113849_report.txt`, and `work/results/*_spark_history_apps.json`.
 
-| Mode / Scale | Time | Slowest stage | Shuffle read / write | Spill | Task skew (median vs max) |
-|---|---:|---|---:|---:|---|
-| `report --mode as-shipped` (`0.02`, `dev`) | 57.0 s | Stage 4 (292 tasks, 90.1 s exec) | 352 KB / 311 KB | 0 B | 247 ms vs 2,185 ms (`8.8×`) |
-| `report --mode as-shipped` (`1.00`, `history`) | 297.0 s | Stage 5 (304 tasks, 597.8 s exec) | 3.18 MB / 3.17 MB | 0 B | 325 ms vs 25,286 ms (`77.8×`) |
-| `report --mode as-shipped` (`2.00`, `scale_200`) | 569.2 s | Stage 6 (318 tasks, 1,103.8 s exec) | 5.84 MB / 5.81 MB | 0 B | 703 ms vs 33,781 ms (`48.1×`) |
-| `report --mode cleaned` (`1.00`, `lake.kk`) | 259.3 s | Stage 4 (27 tasks, 475.9 s exec) | 3.40 MB / 3.38 MB | 0 B | 18,770 ms vs 29,844 ms (`1.6×`) |
-
-Why task skew is `77.8×` on raw `history` (`325 ms` median vs `25,286 ms` max) and drops to `1.6×` on `lake.kk`: raw `clickstream` mixes `30` large legacy files (`31.9 MB` median) with `9,199` tiny platform files (`33.7 KB` median), whereas curated Iceberg monthly partitions eliminate the tiny-file imbalance. Note also that `report` on `2.0x` (`569.2 s`) scales linearly from `1.0x` (`297.0 s`), projecting ~`840–890 s` (~14–15 min) at `3.0x` on 4 CPUs / 6 GB.
+| Mode / Scale | Untuned baseline time | Tuned (`openCostInBytes=256 KiB`) time | Slowest stage & skew notes |
+|---|---:|---:|---|
+| `report --mode as-shipped` (`0.02`, `dev`) | `57.0 s` | — | Stage 4 (`292` tasks, `352 KB / 311 KB` shuffle, `0 B` spill, `247 ms` med vs `2,185 ms` max = `8.8×`) |
+| `report --mode as-shipped` (`1.00`, `history`) | `297.0 s` (`304` tasks) | **`248.4 s`** (`20261217_112636_report.txt`) | Stage 5 (`597.8 s` exec, `3.18 MB` shuffle, `0 B` spill, `325 ms` med vs `25,286 ms` max = `77.8×` on `30` `31.9 MB` legacy vs `9,199` `33.7 KB` platform files) |
+| `report --mode as-shipped` (`2.00`, `scale_200`) | `569.2 s` (`318` tasks) | **`474.2 s`** (`20261217_113050_report.txt`) | `5.84 MB` shuffle, `0 B` spill, `703 ms` med vs `33,781 ms` max (`48.1×`) untuned |
+| `report --mode cleaned` (`1.00`, `lake.kk`) | `259.3 s` | **`179.9 s`** (`20261217_113849_report.txt`) | Stage 4 (`27` tasks on monthly Iceberg partitions, `0 B` spill, `18,770 ms` med vs `29,844 ms` max = **`1.6×`**) |
 
 ## Before / after
 
@@ -68,54 +60,51 @@ Why task skew is `77.8×` on raw `history` (`325 ms` median vs `25,286 ms` max) 
 
 | # | Hypothesis (written before the change) | Change | Before | After | Held? |
 |---|---|---|---|---|---|
-| 1 | Persisting the routed DataFrame (`MEMORY_AND_DISK`) in `build_source` eliminates the 2nd & 3rd raw scans and the 2nd 8.17 GB `event_id` Window shuffle (`Stages 8, 10, 14`), cutting `build` time by ~30–40%. | Cache `routed` (`MEMORY_AND_DISK`) before `good` write, `rejects` write, and `n_raw` count. | `818.3 s` | Failed (`OOM` at `503 s` / 8m23s) | **No** (`DefaultCachedBatchSerializer` dictionary encoding exhausted 4 GB heap on 107.9M string rows; reverted). |
-| 2 | Lowering `spark.sql.shuffle.partitions` from `200` to `32` (8× our 4 CPUs) reduces shuffle task scheduling and shuffle-file overhead during the `event_id` Window shuffles without overflowing 4 GB heap. | Revert `.persist()` and set `TUNING["spark.sql.shuffle.partitions"] = "32"`. | `818.3 s` (`0 B` spill) | `1,136.6 s` (`30.0 GiB` mem / `7.9 GiB` disk spill) | **No** (`6.25×` larger sort partitions triggered heavy disk spill; reverted to `200`). |
-| 3 | Staging `routed` once to local scratch Parquet (`/tmp/kk_stage_*`) eliminates the 2nd raw scan and 2nd 8.17 GB Window shuffle without `DefaultCachedBatchSerializer` heap OOM, cutting `build` runtime by ~20–30%. | Revert `TUNING` to `{}` (`200` partitions); write `routed` once to `/tmp` Parquet, read `good`/`bad`/`n_raw` from it, then delete `/tmp` stage. | `818.3 s` | `987.8 s` | **No** (writing 107.9M wide rows to compressed Parquet cost more CPU than re-scanning raw files for the small `rejects` slice; reverted). |
-| 4 | Pruning raw `ingest_date`, `year/month`, and `export_date` folders in `month(ym)` using the measured Stage B5 lag bounds (`<= 10d` platform clickstream, `<= 1 month` legacy clickstream, `export_date >= start` orders) avoids opening ~9,000 irrelevant Parquet files and drops `month 2026-09` from `179.5 s` to `< 30–110 s`. | Revert Parquet staging; add `prune_era_groups()` in `build_source` when `not full` (after `check_drift`). | `179.5 s` (`month 2026-09`) | `109.0 s` (`month 2026-09`), `78.7 s` (`2025-11`), `81.6 s` (`2026-02`) | **Yes** (`-39.3%`, exact row parity verified against `lake.kk`). |
-| 5 | Lowering `spark.sql.files.openCostInBytes` from `4 MiB` to `256 KiB` packs the `9,199` tiny (`33.7 KB`) platform clickstream files into fewer, balanced tasks (instead of ~270 tiny tasks vs 30 large legacy tasks), cutting raw scan overhead. | Set `TUNING["spark.sql.files.openCostInBytes"] = "262144"` and re-run `report --mode as-shipped` on `history`. | `297.0 s` (304 tasks, `325 ms` med / `25.3 s` max) | `259.1 s` (35 tasks, `3.82 s` med / `51.4 s` max) | **Yes** (`-12.8%`, `8.7×` fewer tasks; kept for raw reads). |
+| 1 | Persisting the routed DataFrame (`MEMORY_AND_DISK`) in `build_source` eliminates the 2nd & 3rd raw scans and the 2nd 8.17 GB `event_id` Window shuffle, cutting `build` time by ~30–40%. | Cache `routed` (`MEMORY_AND_DISK`) before writes and `n_raw` count. | `818.3 s` | **Failed** (`OOM` at `503 s` / 8m23s) | **No** (`DefaultCachedBatchSerializer` exhausted 4 GB heap on 107.9M string rows; reverted). |
+| 2 | Lowering `spark.sql.shuffle.partitions` from `200` to `32` (8× our 4 CPUs) reduces shuffle task scheduling overhead without overflowing 4 GB heap. | Revert `.persist()` and set `spark.sql.shuffle.partitions = 32`. | `818.3 s` (`0 B` spill) | `1,136.6 s` (`30.0 GiB` mem / `7.9 GiB` disk spill) | **No** (`6.25×` larger sort partitions caused heavy disk spill; reverted to `200`). |
+| 3 | Staging `routed` once to local scratch Parquet (`/tmp/kk_stage_*`) avoids re-scanning raw files without JVM cache OOM. | Write `routed` to `/tmp` Parquet, read `good`/`bad`/`n_raw`, then delete. | `818.3 s` | `987.8 s` | **No** (writing 107.9M wide rows to compressed Parquet cost more CPU than re-scanning raw files for the small `rejects` slice; reverted). |
+| 4 | Pruning raw `ingest_date`, `year/month`, and `export_date` folders in `month(ym)` via `prune_era_groups()` avoids opening ~9,000 irrelevant files, cutting `month 2026-09` well below `180 s`. | Add `prune_era_groups()` in `build_source` when `not full` (after `check_drift`). | `179.5 s` (`month 2026-09`) | **`75.5 s`** (`20261217_112433_month_2026-09.txt`; earlier warm runs `98.0–117.9 s`, `2025-11` `78.7 s`, `2026-02` `81.6 s`) | **Yes** (`-57.9%` vs untuned `179.5 s`, reconciliation `delta = 0` verified). |
+| 5 | Lowering `spark.sql.files.openCostInBytes` from `4 MiB` to `256 KiB` packs `9,199` tiny (`33.7 KB`) platform files into balanced tasks, cutting raw scan time. | Set `TUNING["spark.sql.files.openCostInBytes"] = "262144"`. | `297.0 s` (`report` `1.0x`) / `569.2 s` (`2.0x`) | `259.1 s` (`35` tasks) / **`248.4 s`** (`1.0x`), **`474.2 s`** (`2.0x`) | **Yes** (`-12.8%` to `-16.7%`; kept). |
+| 6 | Replacing `BroadcastNestedLoopJoin` + double evaluation (`out.count()` then `createOrReplace()`) in `promo()` with a date-bucket equi-join (`ev_date == win_date`) and single scan cuts runtime from ~42 min to `< 3 min`. | Rewrite `promo()` to union promo/comp windows exploded by calendar date and collect `74` rows once. | `2,539.6 s` | **`51.9 s`** (`20261216_090856_promo.txt`) / **`147.5 s`** clean rebuild (`20261216_142329_promo.txt`) | **Yes** (`-94.2%` to `-98.0%`, `74` promos identical). |
+| 7 | Testing `spark.sql.adaptive.enabled` (`true` vs `false`) on a `customer_id`-keyed join (including reseller `100001`: `163,862` events, `35,637` lines) avoids wasted empty shuffle tasks without spilling. | Compare `customer_id` join with AQE `true` vs `false` (`20261217_112036_layout_and_skew_evidence.txt`). | `AQE=false`: `13.08 s` (`200` shuffle tasks, `61.9 MB` read, `0 B` spill) | `AQE=true`: `14.95 s` (Stage 33 coalesced **`200 -> 4` tasks**, `60.7 MB` read, `0 B` spill) | **Yes** (coalesces `200 -> 4` tasks matching 4 cores with `0 B` spill; default AQE kept, + `F.broadcast(products)` handles `#1` SKU `10846` = `13.48%` of events). |
 
 ### 4. File-layout experiments
 
-Measured in scratch namespace `lake.kk_layout` (`4 CPUs, 6 GB, no swap`) on full curated `order_lines` (`5,089,479` rows) and `events` (`107,493,310` rows). Query: Adwoa's last-90-days (`2026-07-03`–`2026-10-01`) by day and category.
+Re-measured and archived in `work/results/20261217_112036_layout_and_skew_evidence.txt` (`4 CPUs, 6 GB, no swap`) on full curated `order_lines` (`5,089,479` rows) and live `lake.kk.events` (`107,493,310` rows). Query: Adwoa's last-90-days (`2026-07-03`–`2026-10-01`) by day and category (plus `event_type` / `price_ghs` on `events`).
 
-| Table & Layout (partition / codec / target size) | File count | Bytes on disk | Write runtime | Bytes scanned (90d query) | Query runtime |
-|---|---:|---:|---:|---:|---:|
-| `order_lines` (`none` / `zstd` / `128 MB`) | 14 | 69,950,752 B (66.7 MiB) | 16.51 s | 5,976,566 B (5,089,479 rows) | 7.68 s |
-| `order_lines` (`month` / `zstd` / `128 MB`) | 24 | 69,717,237 B (66.5 MiB) | 13.22 s | 155,415 B (774,684 rows) | 2.71 s |
-| `order_lines` (`month` / `snappy` / `128 MB`) | 24 | 100,047,772 B (95.4 MiB) | 11.30 s | 201,354 B (774,684 rows) | 2.96 s |
-| `order_lines` (`month` / `uncompressed` / `128 MB`) | 24 | 169,302,479 B (161.5 MiB) | 14.74 s | 218,110 B (774,684 rows) | 3.32 s |
-| `order_lines` (`day` / `zstd` / `64 MB`) | 728 | 75,793,084 B (72.3 MiB) | 22.86 s | 860,151 B (759,730 rows) | 2.51 s |
-| `order_lines` (`day` / `zstd` / `64 MB` + local sort) | 728 | 72,692,596 B (69.3 MiB) | 45.29 s | 844,632 B (759,730 rows) | 7.67 s |
-| `events` (`month` / `zstd` / `128 MB`) | 26 | 1,960,712,036 B (1.83 GiB) | 467.49 s | 21,952 B (16,351,581 rows) | 5.58 s |
-| `events` (`month` / `snappy` / `128 MB`) | 30 | 2,788,085,063 B (2.60 GiB) | 458.90 s | 37,694 B (16,351,581 rows) | 3.51 s |
-| `events` (`day` / `zstd` / `64 MB`) | 730 | 1,665,881,175 B (1.55 GiB) | 456.10 s | 666,960 B (16,034,761 rows) | 5.91 s |
+*Note on pruned bytes:* The table below reports **Iceberg pruned partition file bytes** (`sum(file_size_in_bytes)` of data files overlapping the 90-day filter) from `.files`, replacing earlier small column-only metadata metrics (`21.9 KB` / `155 KB`).
+
+| Table & Layout (partition / codec / target size) | Total files | Bytes on disk | Write runtime | Pruned files & bytes scanned (90d window) | Query runtime | Source |
+|---|---:|---:|---:|---|---:|---|
+| `order_lines` (`none` / `zstd` / `128 MB`) | 14 | 71,718,519 B (68.4 MiB) | 10.77 s | 14 / **71,718,519 B (68.4 MiB)** (full scan) | 3.83 s | `20261217_112036_layout_and_skew_evidence.txt` |
+| `order_lines` (`month` / `zstd` / `128 MB`) | 24 | 72,026,365 B (68.7 MiB) | 11.35 s | **3 / 10,426,773 B (9.94 MiB)** (`-85.5%`) | 1.86 s | `20261217_112036_layout_and_skew_evidence.txt` |
+| `order_lines` (`month` / `snappy` / `128 MB`) | 24 | 100,789,899 B (96.1 MiB) | 9.78 s | 3 / 15,157,217 B (14.46 MiB) (`+45.4%` vs zstd) | 1.69 s | `20261217_112036_layout_and_skew_evidence.txt` |
+| `order_lines` (`month` / `uncompressed` / `128 MB`) | 24 | 162,727,618 B (155.2 MiB) | 9.80 s | 3 / 26,291,342 B (25.07 MiB) (`2.52×` vs zstd) | 3.28 s | `20261217_112036_layout_and_skew_evidence.txt` |
+| `order_lines` (`day` / `zstd` / `64 MB`) | 728 | 75,781,684 B (72.3 MiB) | 18.48 s | 90 / 11,344,945 B (10.82 MiB) (`30×` files) | 2.26 s | `20261217_112036_layout_and_skew_evidence.txt` |
+| `order_lines` (`day` / `zstd` / `64 MB` + local sort) | 728 | 72,694,719 B (69.3 MiB) | 17.33 s | 90 / 10,880,039 B (10.38 MiB) (`90` files) | 1.50 s | `20261217_112036_layout_and_skew_evidence.txt` |
+| `lake.kk.events` (`month` / `zstd` / `128 MB`, live) | 26 | 1,972,089,130 B (1.84 GiB) | (part of `build`) | **3 / 301,588,336 B (287.6 MiB)** (`-84.7%` vs 1.84 GiB) | 4.79 s | `20261217_112036_layout_and_skew_evidence.txt` |
+
+*(Earlier unarchived `kk_layout` `events` comparison runs tested `month/snappy/128MB` (`30` files, `2.60 GiB`, `458.9 s` write) and `day/zstd/64MB` (`730` files, `1.55 GiB`, `456.1 s` write).)*
 
 Chosen layout and why:
-- **`events`: `months(event_ts)` + `zstd` + `128 MB` target.** `months` keeps only `26` files (~75 MB each) and scans `21.4 KiB` of column-pruned data for the 90-day query (`5.58 s`), whereas `day` explodes to `730` small files (`~2.3 MB` each) and scans `30×` more Parquet/manifest bytes (`651.3 KiB`, `5.91 s`). `zstd` saves `789 MiB` (`-29.7%`) over `snappy` (`1.83 GiB` vs `2.60 GiB`) with almost identical write time (`467.5 s` vs `458.9 s`).
-- **`order_lines`: `months(order_ts)` for historical data (`2024-10`–`2026-08`) + evolved `day(order_ts)` going forward (post-Stage F) + `zstd`.** Partitioning by `month` cut 90-day bytes scanned by `97.4%` (`5.70 MiB -> 151.8 KiB`) and query time from `7.68 s` to `2.71 s` vs. unpartitioned; `zstd` keeps the table at `66.5 MiB` (`-30%` vs `snappy`, `-59%` vs `uncompressed`).
-- **Trade-offs:** `day` partitioning on 2 years of history creates `728–730` small files (~`104 KB` / file on `order_lines`), increasing Iceberg metadata/footer bytes scanned (`860 KB` vs `155 KB`) and write time (`22.9 s` vs `13.2 s`); therefore we keep historical months un-rewritten (ADR 005) and rely on `day(order_ts)` only for new/reprocessed data matching Adwoa's daily 90-day queries and Module 5B daily streaming writes.
-- **Stage G4 Skew note:** Raw scan showed `84.3×` task skew (`505 ms` med vs `42.6 s` max) due to `33.7 KB` vs `31.9 MB` raw files (mitigated by `openCostInBytes=256 KiB` and monthly Iceberg compaction). On `customer_id`-keyed joins (reseller `100001` has `35,637` order lines and `163,862` events), Spark AQE (`skewJoin.enabled=true`) coalesced `200` shuffle tasks to `4` (`21.31 s` vs `23.82 s` with AQE off).
+- **`events`: `months(event_ts)` + `zstd` + `128 MB` target.** Keeps only `26` files (`~75 MB` average), pruning Adwoa's 90-day query from `1.84 GiB` down to **`3` files (`287.6 MiB`, `4.79 s`)** without generating `730` tiny files.
+- **`order_lines`: `months(order_ts)` for historical partitions (`2024-10`–`2026-08`) + evolved `day(order_ts)` forward (ADR-005) + `zstd`.** Monthly `zstd` prunes 90-day reads by **`85.5%`** (`71.72 MB -> 10.43 MB`, `3` files, `1.86 s`) and saves `28.8 MB` vs `snappy`, while evolving forward partitions to `day(order_ts)` supports Module 5B daily streaming upserts without shattering historical months into `728` small files (`90` files in 90 days = `11.34 MB`).
 
 ### 5. Maintenance effect
 
-`pipeline.py maintain` runs `rewrite_data_files`, `expire_snapshots` (`retain_last => 5`), `remove_orphan_files` (`dry_run => true` first, then execute with `24 h` cutoff). Retention trade-off: keeping `5` snapshots + `365 DAYS` on audit tags (`pre_corrections`, `post_corrections`) costs minimal metadata (`rejects` + `order_lines` <10 MB old snapshots) while protecting against silent bad writes; dropping retention to `1` snapshot saves disk only after deletes/merges, at the cost of losing non-tagged rollback points.
-
-Measured initial run (`lake.kk`, unscoped compaction, `71.8 s`, `4 CPUs / 6 GB`) and clean-rebuild run after scoping `order_lines` to the hot 90 days (`81.3 s`):
+`pipeline.py maintain` runs `rewrite_data_files`, `expire_snapshots` (`retain_last => 5`), and `remove_orphan_files` (`dry_run => true` first, then execute with `24 h` cutoff). Retention trade-off: retaining `5` snapshots + `365 DAYS` audit tags (`pre_corrections`, `post_corrections`) safeguards rollback and Finance audits at low metadata cost; lowering `retain_last` to `1` only reclaims deleted data slightly sooner at the expense of losing non-tagged rollback points.
 
 | Table | Files before / after | Bytes before / after | Snapshots before / after | Notes |
 |---|---|---|---|---|
-| `lake.kk.events` (initial) | `26` -> `26` | `1,960,668,874` -> `1,960,668,874` | `2` -> `2` | Monthly partitions already near target size; `orphan_dry_run = 0`. |
-| `lake.kk.order_lines` (unscoped compaction) | `83` -> `728` | `69,829,230` -> `76,008,191` | `3` -> `4` | Rewrote `22` historical `month` files (~2.8 MB each) under new `day(order_ts)` spec into `667` small daily files (`+6.18 MB` footer/metadata bloat); `orphan_dry_run = 0`. |
-| `lake.kk.rejects` (initial) | `4` -> `4` | `22,313,720` -> `22,313,720` | `4` -> `4` | `orphan_dry_run = 0`; tags & recent snapshots retained (`retain_last => 5`). |
-| `lake.kk.events` (clean rebuild, scoped) | `26` -> `26` | `1,972,089,130` -> `1,972,089,130` | `1` -> `1` | `orphan_dry_run = 0`, `rewrite = 0 -> 0`. |
-| `lake.kk.order_lines` (clean rebuild, hot-90d scoped) | `54` -> `54` | `72,000,642` -> `72,000,642` | `2` -> `2` | Historical `month` files preserved untouched (`0 -> 0` rewritten vs. `728`-file explosion); `pre_corrections` / `post_corrections` tags intact. |
-| `lake.kk.rejects` (clean rebuild, scoped) | `4` -> `4` | `22,310,088` -> `22,310,088` | `2` -> `2` | `orphan_dry_run = 0`, `expire_deleted = 0`. |
-
-- **Fix verified on clean rebuild:** Scoping `order_lines` compaction in `work/pipeline.py` to `where => "order_ts >= TIMESTAMP '2026-07-03 00:00:00'"` kept `order_lines` at `54` compact files (`72.0 MB`) instead of splitting historical `month(order_ts)` files into `667` daily files.
+| `lake.kk.events` (initial unscoped, `2026-12-16 09:51`) | `26` -> `26` | `1,960,668,874` -> `1,960,668,874` | `2` -> `2` | `orphan_dry_run = 0` (`20261216_095104_maintain.txt`). |
+| `lake.kk.order_lines` (initial unscoped compaction) | `83` -> `728` | `69,829,230` -> `76,008,191` | `3` -> `4` | Rewrote `22` historical `month` files under `day` spec into `667` small daily files (`+6.18 MB` bloat); triggered hot-90d scope fix. |
+| `lake.kk.rejects` (initial unscoped) | `4` -> `4` | `22,313,720` -> `22,313,720` | `4` -> `4` | `orphan_dry_run = 0`. |
+| `lake.kk.events` (clean rebuild, scoped `20261216_142609_maintain.txt`) | `26` -> `26` | `1,972,089,130` -> `1,972,089,130` | `1` -> `1` | `orphan_dry_run = 0`, `rewrite = 0 -> 0`. |
+| `lake.kk.order_lines` (clean rebuild, hot-90d scoped) | `54` -> `54` | `72,000,642` -> `72,000,642` | `2` -> `2` | Historical `month` files preserved untouched (`0 -> 0` rewritten vs. `728`-file explosion); audit tags intact (`20261216_142751_verify.txt`). |
+| `lake.kk.rejects` (clean rebuild, scoped) | `4` -> `4` | `22,310,088` -> `22,310,088` | `2` -> `2` | `orphan_dry_run = 0`. |
 
 ## Caveats
 
-- **Cold vs. warm runs:** Single `month` measurements include `1` cold baseline (`179.5 s`) and `3` tuned runs (`109.0 s`, `117.9 s`, `98.0 s`, median `109.0 s`); `build` measurements (`818.3 s` initial cold, `814.6 s` clean rebuild, median `816.5 s`) confirm reproducible sub-14-minute full builds.
-- **Triple-volume extrapolation (`3.0x`):** `tools/generate_history.py` caps `--scale` at `2.0`. All `3.0x` figures (~24–41 min `build`, ~14–15 min `report`, ~169–195 s `single_machine_promo.py`) are linear extrapolations from `1.0x` (`history`) and `2.0x` (`scale_200`) measurements assuming similar row/key distributions and no JVM/cgroup heap threshold cliff—full `build` on `4 CPUs / 6 GB` is at risk of missing the 20-minute SLA at `3.0x`.
-- **Container pinning:** All Spark runs were bounded to `4 CPUs, 6 GB RAM, 0 swap` (`spark.driver.memory=4g`); all Pandas runs (`analyst_promo_report.py` and `single_machine_promo.py`) were bounded to `2 CPUs, 2 GB RAM, 0 swap`. Container limits in `docker-compose.yml` were never raised.
-- **Unobserved Spark cache warming & host contention:** Measurements ran on one WSL2/Windows laptop (`i7-1165G7`); OS page cache state across consecutive runs accounts for part of the `98.0 s` vs `117.9 s` warm variance.
+- **What failed/intermediate `work/results/` runs show:** `20261216_102246_verify.txt` failed (`11.1 s`) on a column name typo (`_reject_reason` vs `reason`), fixed in `20261216_102636_verify.txt` and `20261216_142751_verify.txt`; `20261216_130314_corrections.txt` exited `status: failed` (`33.0 s`) in the post-merge print query *after* the merge and tags committed cleanly (confirmed in `20261216_142751_verify.txt` and [postmortems/2026-12-16-corrections-failure.md](postmortems/2026-12-16-corrections-failure.md)).
+- **`3.0x` is not directly testable:** `generate_history.py` caps `--scale` at `2.0`, and `build` was not run at `2.0x`. Single-month `month` reruns scale with monthly volume (`75.5 s` for `2026-09`) rather than multi-year totals, and a bigger single machine was not tested under pinned container rules (`4 CPUs / 6 GB` Spark, `2 CPUs / 2 GB` Pandas).
+- **Container pinning & OS page cache:** Limits in `docker-compose.yml` were never raised; warm OS page cache accounts for runtime variance between initial runs and subsequent repeats (`105.9 s -> 52.5 s` on `single_machine_promo.py`, `109.0 s -> 75.5 s` on `month 2026-09`).

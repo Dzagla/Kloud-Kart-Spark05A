@@ -611,8 +611,35 @@ def corrections(spark, raw_dir, ns):
         set_clause = f"{set_clause}, t.correction_reason = c.reason"
 
     before = current_snapshot(spark, lines_tbl)
+    existing_refs = {
+        r.name: r.snapshot_id
+        for r in spark.sql(f"SELECT name, snapshot_id FROM {lines_tbl}.refs").collect()
+    }
+    if existing_refs.get("post_corrections") == before and existing_refs.get("pre_corrections") is not None:
+        raise SystemExit(
+            f"ABORTING corrections: {lines_tbl} is already at 'post_corrections' (snapshot {before}). "
+            "Re-running now would overwrite 'pre_corrections' with already-corrected state; rebuild or run month first."
+        )
+    if existing_refs.get("pre_corrections") is not None:
+        n_already_corr = (
+            targets.filter(F.col("correction_reason").isNotNull()).count()
+            if "correction_reason" in targets.columns
+            else 0
+        )
+        if n_already_corr > 0:
+            print(
+                f"[corrections] WARNING: {n_already_corr:,} rows still have correction_reason set (e.g. after partial month rerun); "
+                "keeping existing 'pre_corrections' tag so original pre-correction baseline is preserved."
+            )
+            tag_pre = False
+        else:
+            tag_pre = True
+    else:
+        tag_pre = True
+
     try:
-        spark.sql(f"ALTER TABLE {lines_tbl} CREATE OR REPLACE TAG pre_corrections AS OF VERSION {before} RETAIN 365 DAYS")
+        if tag_pre:
+            spark.sql(f"ALTER TABLE {lines_tbl} CREATE OR REPLACE TAG pre_corrections AS OF VERSION {before} RETAIN 365 DAYS")
         spark.sql(f"MERGE INTO {lines_tbl} t USING {stage_tbl} c ON {MERGE_ON} WHEN MATCHED THEN UPDATE SET {set_clause}")
         after = current_snapshot(spark, lines_tbl)
         spark.sql(f"ALTER TABLE {lines_tbl} CREATE OR REPLACE TAG post_corrections AS OF VERSION {after} RETAIN 365 DAYS")

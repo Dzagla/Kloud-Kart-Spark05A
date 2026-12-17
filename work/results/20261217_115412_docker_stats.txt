@@ -1,0 +1,8 @@
+NAME                  CPU %     MEM USAGE / LIMIT   MEM %
+05a-spark-1           19.10%    3.311GiB / 6GiB     55.18%
+05a-spark-history-1   0.13%     454.3MiB / 1GiB     44.37%
+kk_stat_test 127.94% 66.18MiB / 2GiB
+kk_stat_test 138.68% 92.91MiB / 2GiB
+kk_stat_test 139.88% 114.9MiB / 2GiB
+kk_stat_test 141.28% 136.8MiB / 2GiB
+kk_stat_test 176.38% 156.6MiB / 2GiB

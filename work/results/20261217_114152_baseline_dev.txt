@@ -1,0 +1,7 @@
+ Container 05a-pandas-run-10e8d37578ac Creating 
+ Container 05a-pandas-run-10e8d37578ac Created 
+reading 9,198 files from /home/jovyan/data/dev/clickstream
+reading 25 files from /home/jovyan/data/dev/orders
+loaded 2,165,073 events and 106,023 order lines in 41s
+wrote 74 promotions to /home/jovyan/work/baseline_report.csv in 43s
+exit=0

@@ -1,0 +1,1021 @@
+[ {
+  "id" : "local-1797507531028",
+  "name" : "kk-05a-report",
+  "attempts" : [ {
+    "startTime" : "2026-12-17T11:38:50.019GMT",
+    "endTime" : "2026-12-17T11:41:50.386GMT",
+    "lastUpdated" : "2026-12-17T11:41:50.384GMT",
+    "duration" : 180367,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797507710386,
+    "lastUpdatedEpoch" : 1797507710384,
+    "startTimeEpoch" : 1797507530019
+  } ]
+}, {
+  "id" : "local-1797507051728",
+  "name" : "kk-05a-report",
+  "attempts" : [ {
+    "startTime" : "2026-12-17T11:30:50.667GMT",
+    "endTime" : "2026-12-17T11:38:45.075GMT",
+    "lastUpdated" : "2026-12-17T11:38:45.072GMT",
+    "duration" : 474408,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797507525075,
+    "lastUpdatedEpoch" : 1797507525072,
+    "startTimeEpoch" : 1797507050667
+  } ]
+}, {
+  "id" : "local-1797506797881",
+  "name" : "kk-05a-report",
+  "attempts" : [ {
+    "startTime" : "2026-12-17T11:26:36.936GMT",
+    "endTime" : "2026-12-17T11:30:45.759GMT",
+    "lastUpdated" : "2026-12-17T11:30:45.756GMT",
+    "duration" : 248823,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797507045759,
+    "lastUpdatedEpoch" : 1797507045756,
+    "startTimeEpoch" : 1797506796936
+  } ]
+}, {
+  "id" : "local-1797506758830",
+  "name" : "kk-05a-corrections",
+  "attempts" : [ {
+    "startTime" : "2026-12-17T11:25:56.646GMT",
+    "endTime" : "2026-12-17T11:26:32.166GMT",
+    "lastUpdated" : "2026-12-17T11:26:32.164GMT",
+    "duration" : 35520,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797506792166,
+    "lastUpdatedEpoch" : 1797506792164,
+    "startTimeEpoch" : 1797506756646
+  } ]
+}, {
+  "id" : "local-1797506675193",
+  "name" : "kk-05a-month",
+  "attempts" : [ {
+    "startTime" : "2026-12-17T11:24:33.983GMT",
+    "endTime" : "2026-12-17T11:25:49.656GMT",
+    "lastUpdated" : "2026-12-17T11:25:49.652GMT",
+    "duration" : 75673,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797506749656,
+    "lastUpdatedEpoch" : 1797506749652,
+    "startTimeEpoch" : 1797506673983
+  } ]
+}, {
+  "id" : "local-1797506439150",
+  "name" : "kk-evidence-audit",
+  "attempts" : [ {
+    "startTime" : "2026-12-17T11:20:37.264GMT",
+    "endTime" : "2026-12-17T11:23:36.407GMT",
+    "lastUpdated" : "2026-12-17T11:23:36.404GMT",
+    "duration" : 179143,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797506616407,
+    "lastUpdatedEpoch" : 1797506616404,
+    "startTimeEpoch" : 1797506437264
+  } ]
+}, {
+  "id" : "local-1797431277839",
+  "name" : "kk-05a-verify",
+  "attempts" : [ {
+    "startTime" : "2026-12-16T14:27:52.885GMT",
+    "endTime" : "2026-12-16T14:32:41.235GMT",
+    "lastUpdated" : "2026-12-16T14:32:41.233GMT",
+    "duration" : 288350,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797431561235,
+    "lastUpdatedEpoch" : 1797431561233,
+    "startTimeEpoch" : 1797431272885
+  } ]
+}, {
+  "id" : "local-1797431172700",
+  "name" : "kk-05a-maintain",
+  "attempts" : [ {
+    "startTime" : "2026-12-16T14:26:10.172GMT",
+    "endTime" : "2026-12-16T14:27:31.996GMT",
+    "lastUpdated" : "2026-12-16T14:27:31.993GMT",
+    "duration" : 81824,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797431251996,
+    "lastUpdatedEpoch" : 1797431251993,
+    "startTimeEpoch" : 1797431170172
+  } ]
+}, {
+  "id" : "local-1797431017549",
+  "name" : "kk-05a-promo",
+  "attempts" : [ {
+    "startTime" : "2026-12-16T14:23:32.192GMT",
+    "endTime" : "2026-12-16T14:25:58.171GMT",
+    "lastUpdated" : "2026-12-16T14:25:58.177GMT",
+    "duration" : 145979,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797431158171,
+    "lastUpdatedEpoch" : 1797431158177,
+    "startTimeEpoch" : 1797431012192
+  } ]
+}, {
+  "id" : "local-1797426196264",
+  "name" : "kk-05a-corrections",
+  "attempts" : [ {
+    "startTime" : "2026-12-16T13:03:14.829GMT",
+    "endTime" : "2026-12-16T13:03:47.869GMT",
+    "lastUpdated" : "2026-12-16T13:03:47.866GMT",
+    "duration" : 33040,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797426227869,
+    "lastUpdatedEpoch" : 1797426227866,
+    "startTimeEpoch" : 1797426194829
+  } ]
+}, {
+  "id" : "local-1797426177073",
+  "name" : "kk-05a-evolve",
+  "attempts" : [ {
+    "startTime" : "2026-12-16T13:02:55.287GMT",
+    "endTime" : "2026-12-16T13:03:08.953GMT",
+    "lastUpdated" : "2026-12-16T13:03:08.950GMT",
+    "duration" : 13666,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797426188953,
+    "lastUpdatedEpoch" : 1797426188950,
+    "startTimeEpoch" : 1797426175287
+  } ]
+}, {
+  "id" : "local-1797425352390",
+  "name" : "kk-05a-build",
+  "attempts" : [ {
+    "startTime" : "2026-12-16T12:49:11.376GMT",
+    "endTime" : "2026-12-16T13:02:46.485GMT",
+    "lastUpdated" : "2026-12-16T13:02:46.478GMT",
+    "duration" : 815109,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797426166485,
+    "lastUpdatedEpoch" : 1797426166478,
+    "startTimeEpoch" : 1797425351376
+  } ]
+}, {
+  "id" : "local-1797425338871",
+  "name" : "kk-clean-ns",
+  "attempts" : [ {
+    "startTime" : "2026-12-16T12:48:57.924GMT",
+    "endTime" : "2026-12-16T12:49:07.053GMT",
+    "lastUpdated" : "2026-12-16T12:49:07.046GMT",
+    "duration" : 9129,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797425347053,
+    "lastUpdatedEpoch" : 1797425347046,
+    "startTimeEpoch" : 1797425337924
+  } ]
+}, {
+  "id" : "local-1797416797330",
+  "name" : "kk-05a-verify",
+  "attempts" : [ {
+    "startTime" : "2026-12-16T10:26:36.475GMT",
+    "endTime" : "2026-12-16T10:29:01.931GMT",
+    "lastUpdated" : "2026-12-16T10:29:01.927GMT",
+    "duration" : 145456,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797416941931,
+    "lastUpdatedEpoch" : 1797416941927,
+    "startTimeEpoch" : 1797416796475
+  } ]
+}, {
+  "id" : "local-1797416567995",
+  "name" : "kk-05a-verify",
+  "attempts" : [ {
+    "startTime" : "2026-12-16T10:22:47.254GMT",
+    "endTime" : "2026-12-16T10:22:58.292GMT",
+    "lastUpdated" : "2026-12-16T10:22:58.287GMT",
+    "duration" : 11038,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797416578292,
+    "lastUpdatedEpoch" : 1797416578287,
+    "startTimeEpoch" : 1797416567254
+  } ]
+}, {
+  "id" : "local-1797414764658",
+  "name" : "kk-i-post",
+  "attempts" : [ {
+    "startTime" : "2026-12-16T09:52:43.881GMT",
+    "endTime" : "2026-12-16T09:53:03.843GMT",
+    "lastUpdated" : "2026-12-16T09:53:03.839GMT",
+    "duration" : 19962,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797414783843,
+    "lastUpdatedEpoch" : 1797414783839,
+    "startTimeEpoch" : 1797414763881
+  } ]
+}, {
+  "id" : "local-1797414665290",
+  "name" : "kk-05a-maintain",
+  "attempts" : [ {
+    "startTime" : "2026-12-16T09:51:04.436GMT",
+    "endTime" : "2026-12-16T09:52:16.360GMT",
+    "lastUpdated" : "2026-12-16T09:52:16.355GMT",
+    "duration" : 71924,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797414736360,
+    "lastUpdatedEpoch" : 1797414736355,
+    "startTimeEpoch" : 1797414664436
+  } ]
+}, {
+  "id" : "local-1797414628819",
+  "name" : "kk-i-pre",
+  "attempts" : [ {
+    "startTime" : "2026-12-16T09:50:28.027GMT",
+    "endTime" : "2026-12-16T09:50:38.045GMT",
+    "lastUpdated" : "2026-12-16T09:50:38.039GMT",
+    "duration" : 10018,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797414638045,
+    "lastUpdatedEpoch" : 1797414638039,
+    "startTimeEpoch" : 1797414628027
+  } ]
+}, {
+  "id" : "local-1797412371431",
+  "name" : "kk-h-inspect",
+  "attempts" : [ {
+    "startTime" : "2026-12-16T09:12:50.696GMT",
+    "endTime" : "2026-12-16T09:13:08.363GMT",
+    "lastUpdated" : "2026-12-16T09:13:08.360GMT",
+    "duration" : 17667,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797412388363,
+    "lastUpdatedEpoch" : 1797412388360,
+    "startTimeEpoch" : 1797412370696
+  } ]
+}, {
+  "id" : "local-1797412137425",
+  "name" : "kk-05a-promo",
+  "attempts" : [ {
+    "startTime" : "2026-12-16T09:08:56.646GMT",
+    "endTime" : "2026-12-16T09:09:48.663GMT",
+    "lastUpdated" : "2026-12-16T09:09:48.660GMT",
+    "duration" : 52017,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797412188663,
+    "lastUpdatedEpoch" : 1797412188660,
+    "startTimeEpoch" : 1797412136646
+  } ]
+}, {
+  "id" : "local-1797412048217",
+  "name" : "kk-05a-corrections",
+  "attempts" : [ {
+    "startTime" : "2026-12-16T09:07:27.038GMT",
+    "endTime" : "2026-12-16T09:08:00.504GMT",
+    "lastUpdated" : "2026-12-16T09:08:00.500GMT",
+    "duration" : 33466,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797412080504,
+    "lastUpdatedEpoch" : 1797412080500,
+    "startTimeEpoch" : 1797412047038
+  } ]
+}, {
+  "id" : "local-1797349098731",
+  "name" : "kk-h-inspect",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T15:38:15.330GMT",
+    "endTime" : "2026-12-15T15:38:33.070GMT",
+    "lastUpdated" : "2026-12-15T15:38:33.068GMT",
+    "duration" : 17740,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797349113070,
+    "lastUpdatedEpoch" : 1797349113068,
+    "startTimeEpoch" : 1797349095330
+  } ]
+}, {
+  "id" : "local-1797345652139",
+  "name" : "kk-05a-promo",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T14:40:50.447GMT",
+    "endTime" : "2026-12-15T15:23:32.421GMT",
+    "lastUpdated" : "2026-12-15T15:23:32.420GMT",
+    "duration" : 2561974,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797348212421,
+    "lastUpdatedEpoch" : 1797348212420,
+    "startTimeEpoch" : 1797345650447
+  } ]
+}, {
+  "id" : "local-1797345595730",
+  "name" : "kk-05a-corrections",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T14:39:52.286GMT",
+    "endTime" : "2026-12-15T14:40:41.639GMT",
+    "lastUpdated" : "2026-12-15T14:40:41.636GMT",
+    "duration" : 49353,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797345641639,
+    "lastUpdatedEpoch" : 1797345641636,
+    "startTimeEpoch" : 1797345592286
+  } ]
+}, {
+  "id" : "local-1797344701704",
+  "name" : "kk-05a-month",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T14:24:59.975GMT",
+    "endTime" : "2026-12-15T14:26:53.006GMT",
+    "lastUpdated" : "2026-12-15T14:26:53.004GMT",
+    "duration" : 113031,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797344813006,
+    "lastUpdatedEpoch" : 1797344813004,
+    "startTimeEpoch" : 1797344699975
+  } ]
+}, {
+  "id" : "local-1797344559895",
+  "name" : "kk-05a-month",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T14:22:38.753GMT",
+    "endTime" : "2026-12-15T14:24:53.642GMT",
+    "lastUpdated" : "2026-12-15T14:24:53.640GMT",
+    "duration" : 134889,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797344693642,
+    "lastUpdatedEpoch" : 1797344693640,
+    "startTimeEpoch" : 1797344558753
+  } ]
+}, {
+  "id" : "local-1797342991195",
+  "name" : "kk-g5-layouts",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T13:56:29.333GMT",
+    "endTime" : "2026-12-15T14:21:40.555GMT",
+    "lastUpdated" : "2026-12-15T14:21:40.552GMT",
+    "duration" : 1511222,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797344500555,
+    "lastUpdatedEpoch" : 1797344500552,
+    "startTimeEpoch" : 1797342989333
+  } ]
+}, {
+  "id" : "local-1797342840874",
+  "name" : "kk-g5-layouts",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T13:54:00.105GMT",
+    "endTime" : "2026-12-15T13:55:46.982GMT",
+    "lastUpdated" : "2026-12-15T13:55:46.981GMT",
+    "duration" : 106877,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797342946982,
+    "lastUpdatedEpoch" : 1797342946981,
+    "startTimeEpoch" : 1797342840105
+  } ]
+}, {
+  "id" : "local-1797342130228",
+  "name" : "kk-05a-report",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T13:42:08.341GMT",
+    "endTime" : "2026-12-15T13:46:44.938GMT",
+    "lastUpdated" : "2026-12-15T13:46:44.937GMT",
+    "duration" : 276597,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797342404938,
+    "lastUpdatedEpoch" : 1797342404937,
+    "startTimeEpoch" : 1797342128341
+  } ]
+}, {
+  "id" : "local-1797342027098",
+  "name" : "SparkSQL::172.20.0.2",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T13:40:24.364GMT",
+    "endTime" : "2026-12-15T13:41:31.091GMT",
+    "lastUpdated" : "2026-12-15T13:41:31.093GMT",
+    "duration" : 66727,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797342091091,
+    "lastUpdatedEpoch" : 1797342091093,
+    "startTimeEpoch" : 1797342024364
+  } ]
+}, {
+  "id" : "local-1797341808157",
+  "name" : "kk-05a-month",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T13:36:46.766GMT",
+    "endTime" : "2026-12-15T13:38:21.206GMT",
+    "lastUpdated" : "2026-12-15T13:38:21.205GMT",
+    "duration" : 94440,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797341901206,
+    "lastUpdatedEpoch" : 1797341901205,
+    "startTimeEpoch" : 1797341806766
+  } ]
+}, {
+  "id" : "local-1797341712240",
+  "name" : "kk-05a-month",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T13:35:10.954GMT",
+    "endTime" : "2026-12-15T13:36:42.306GMT",
+    "lastUpdated" : "2026-12-15T13:36:42.305GMT",
+    "duration" : 91352,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797341802306,
+    "lastUpdatedEpoch" : 1797341802305,
+    "startTimeEpoch" : 1797341710954
+  } ]
+}, {
+  "id" : "local-1797341579711",
+  "name" : "kk-05a-month",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T13:32:58.093GMT",
+    "endTime" : "2026-12-15T13:35:06.147GMT",
+    "lastUpdated" : "2026-12-15T13:35:06.145GMT",
+    "duration" : 128054,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797341706147,
+    "lastUpdatedEpoch" : 1797341706145,
+    "startTimeEpoch" : 1797341578093
+  } ]
+}, {
+  "id" : "local-1797340541328",
+  "name" : "kk-05a-build",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T13:15:39.926GMT",
+    "endTime" : "2026-12-15T13:32:21.939GMT",
+    "lastUpdated" : "2026-12-15T13:32:21.937GMT",
+    "duration" : 1002013,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797341541939,
+    "lastUpdatedEpoch" : 1797341541937,
+    "startTimeEpoch" : 1797340539926
+  } ]
+}, {
+  "id" : "local-1797338138824",
+  "name" : "kk-05a-build",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T12:35:37.419GMT",
+    "endTime" : "2026-12-15T12:54:49.853GMT",
+    "lastUpdated" : "2026-12-15T12:54:49.853GMT",
+    "duration" : 1152434,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797339289853,
+    "lastUpdatedEpoch" : 1797339289853,
+    "startTimeEpoch" : 1797338137419
+  } ]
+}, {
+  "id" : "local-1797337600663",
+  "name" : "kk-05a-build",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T12:26:39.070GMT",
+    "endTime" : "2026-12-15T12:34:54.928GMT",
+    "lastUpdated" : "2026-12-15T12:34:55.029GMT",
+    "duration" : 495858,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797338094928,
+    "lastUpdatedEpoch" : 1797338095029,
+    "startTimeEpoch" : 1797337599070
+  } ]
+}, {
+  "id" : "local-1797337299937",
+  "name" : "kk-f-verify",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T12:21:38.322GMT",
+    "endTime" : "2026-12-15T12:21:57.049GMT",
+    "lastUpdated" : "2026-12-15T12:21:57.049GMT",
+    "duration" : 18727,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797337317049,
+    "lastUpdatedEpoch" : 1797337317049,
+    "startTimeEpoch" : 1797337298322
+  } ]
+}, {
+  "id" : "local-1797337093092",
+  "name" : "kk-05a-month",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T12:18:11.683GMT",
+    "endTime" : "2026-12-15T12:21:31.201GMT",
+    "lastUpdated" : "2026-12-15T12:21:31.201GMT",
+    "duration" : 199518,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797337291201,
+    "lastUpdatedEpoch" : 1797337291201,
+    "startTimeEpoch" : 1797337091683
+  } ]
+}, {
+  "id" : "local-1797337038101",
+  "name" : "kk-f-verify",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T12:17:16.434GMT",
+    "endTime" : "2026-12-15T12:17:36.646GMT",
+    "lastUpdated" : "2026-12-15T12:17:36.649GMT",
+    "duration" : 20212,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797337056646,
+    "lastUpdatedEpoch" : 1797337056649,
+    "startTimeEpoch" : 1797337036434
+  } ]
+}, {
+  "id" : "local-1797337019087",
+  "name" : "kk-05a-evolve",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T12:16:57.746GMT",
+    "endTime" : "2026-12-15T12:17:11.152GMT",
+    "lastUpdated" : "2026-12-15T12:17:11.153GMT",
+    "duration" : 13406,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797337031152,
+    "lastUpdatedEpoch" : 1797337031153,
+    "startTimeEpoch" : 1797337017746
+  } ]
+}, {
+  "id" : "local-1797336996912",
+  "name" : "kk-f-verify",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T12:16:35.592GMT",
+    "endTime" : "2026-12-15T12:16:53.218GMT",
+    "lastUpdated" : "2026-12-15T12:16:53.217GMT",
+    "duration" : 17626,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797337013218,
+    "lastUpdatedEpoch" : 1797337013217,
+    "startTimeEpoch" : 1797336995592
+  } ]
+}, {
+  "id" : "local-1797336964095",
+  "name" : "SparkSQL::172.20.0.2",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T12:16:03.037GMT",
+    "endTime" : "2026-12-15T12:16:15.025GMT",
+    "lastUpdated" : "2026-12-15T12:16:15.025GMT",
+    "duration" : 11988,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797336975025,
+    "lastUpdatedEpoch" : 1797336975025,
+    "startTimeEpoch" : 1797336963037
+  } ]
+}, {
+  "id" : "local-1797335708433",
+  "name" : "kk-05a-report",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T11:55:06.900GMT",
+    "endTime" : "2026-12-15T11:59:42.888GMT",
+    "lastUpdated" : "2026-12-15T11:59:42.889GMT",
+    "duration" : 275988,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797335982888,
+    "lastUpdatedEpoch" : 1797335982889,
+    "startTimeEpoch" : 1797335706900
+  } ]
+}, {
+  "id" : "local-1797335121000",
+  "name" : "kk-05a-report",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T11:45:19.507GMT",
+    "endTime" : "2026-12-15T11:55:02.176GMT",
+    "lastUpdated" : "2026-12-15T11:55:02.177GMT",
+    "duration" : 582669,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797335702176,
+    "lastUpdatedEpoch" : 1797335702177,
+    "startTimeEpoch" : 1797335119507
+  } ]
+}, {
+  "id" : "local-1797334805102",
+  "name" : "kk-05a-report",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T11:40:03.886GMT",
+    "endTime" : "2026-12-15T11:45:13.995GMT",
+    "lastUpdated" : "2026-12-15T11:45:13.993GMT",
+    "duration" : 310109,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797335113995,
+    "lastUpdatedEpoch" : 1797335113993,
+    "startTimeEpoch" : 1797334803886
+  } ]
+}, {
+  "id" : "local-1797334721109",
+  "name" : "kk-05a-report",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T11:38:39.356GMT",
+    "endTime" : "2026-12-15T11:39:57.375GMT",
+    "lastUpdated" : "2026-12-15T11:39:57.369GMT",
+    "duration" : 78019,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797334797375,
+    "lastUpdatedEpoch" : 1797334797369,
+    "startTimeEpoch" : 1797334719356
+  } ]
+}, {
+  "id" : "local-1797332315088",
+  "name" : "kk-05a-build",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T10:58:34.129GMT",
+    "endTime" : "2026-12-15T11:00:18.671GMT",
+    "lastUpdated" : "2026-12-15T11:00:18.665GMT",
+    "duration" : 104542,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797332418671,
+    "lastUpdatedEpoch" : 1797332418665,
+    "startTimeEpoch" : 1797332314129
+  } ]
+}, {
+  "id" : "local-1797332208675",
+  "name" : "kk-d3-inspect",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T10:56:47.830GMT",
+    "endTime" : "2026-12-15T10:57:12.205GMT",
+    "lastUpdated" : "2026-12-15T10:57:12.205GMT",
+    "duration" : 24375,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797332232205,
+    "lastUpdatedEpoch" : 1797332232205,
+    "startTimeEpoch" : 1797332207830
+  } ]
+}, {
+  "id" : "local-1797330023124",
+  "name" : "SparkSQL::172.20.0.2",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T10:20:22.172GMT",
+    "endTime" : "2026-12-15T10:20:30.914GMT",
+    "lastUpdated" : "2026-12-15T10:20:30.909GMT",
+    "duration" : 8742,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797330030914,
+    "lastUpdatedEpoch" : 1797330030909,
+    "startTimeEpoch" : 1797330022172
+  } ]
+}, {
+  "id" : "local-1797328261403",
+  "name" : "kk-d1-rehearse",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T09:51:00.651GMT",
+    "endTime" : "2026-12-15T09:51:15.631GMT",
+    "lastUpdated" : "2026-12-15T09:51:15.625GMT",
+    "duration" : 14980,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797328275631,
+    "lastUpdatedEpoch" : 1797328275625,
+    "startTimeEpoch" : 1797328260651
+  } ]
+}, {
+  "id" : "local-1797327607251",
+  "name" : "SparkSQL::172.20.0.2",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T09:40:06.598GMT",
+    "endTime" : "2026-12-15T09:40:21.440GMT",
+    "lastUpdated" : "2026-12-15T09:40:21.437GMT",
+    "duration" : 14842,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797327621440,
+    "lastUpdatedEpoch" : 1797327621437,
+    "startTimeEpoch" : 1797327606598
+  } ]
+}, {
+  "id" : "local-1797325949394",
+  "name" : "kk-05a-build",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T09:12:28.587GMT",
+    "endTime" : "2026-12-15T09:26:17.687GMT",
+    "lastUpdated" : "2026-12-15T09:26:17.681GMT",
+    "duration" : 829100,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797326777687,
+    "lastUpdatedEpoch" : 1797326777681,
+    "startTimeEpoch" : 1797325948587
+  } ]
+}, {
+  "id" : "local-1797269530070",
+  "name" : "kk-05a-diagnosis",
+  "attempts" : [ {
+    "startTime" : "2026-12-14T17:32:09.390GMT",
+    "endTime" : "2026-12-15T09:06:46.195GMT",
+    "lastUpdated" : "2026-12-15T09:06:46.249GMT",
+    "duration" : 56076805,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797325606195,
+    "lastUpdatedEpoch" : 1797325606249,
+    "startTimeEpoch" : 1797269529390
+  } ]
+}, {
+  "id" : "local-1797267578464",
+  "name" : "PySparkShell",
+  "attempts" : [ {
+    "startTime" : "2026-12-14T16:59:37.657GMT",
+    "endTime" : "2026-12-15T08:51:53.598GMT",
+    "lastUpdated" : "2026-12-15T08:51:53.609GMT",
+    "duration" : 57135941,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797324713598,
+    "lastUpdatedEpoch" : 1797324713609,
+    "startTimeEpoch" : 1797267577657
+  } ]
+}, {
+  "id" : "local-1797324568589",
+  "name" : "kk-c8-verify",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T08:49:27.835GMT",
+    "endTime" : "2026-12-15T08:49:37.230GMT",
+    "lastUpdated" : "2026-12-15T08:49:37.225GMT",
+    "duration" : 9395,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797324577230,
+    "lastUpdatedEpoch" : 1797324577225,
+    "startTimeEpoch" : 1797324567835
+  } ]
+}, {
+  "id" : "local-1797324432237",
+  "name" : "kk-05a-month",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T08:47:11.409GMT",
+    "endTime" : "2026-12-15T08:48:09.666GMT",
+    "lastUpdated" : "2026-12-15T08:48:09.661GMT",
+    "duration" : 58257,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797324489666,
+    "lastUpdatedEpoch" : 1797324489661,
+    "startTimeEpoch" : 1797324431409
+  } ]
+}, {
+  "id" : "local-1797324382494",
+  "name" : "kk-05a-month",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T08:46:21.821GMT",
+    "endTime" : "2026-12-15T08:47:08.056GMT",
+    "lastUpdated" : "2026-12-15T08:47:08.053GMT",
+    "duration" : 46235,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797324428056,
+    "lastUpdatedEpoch" : 1797324428053,
+    "startTimeEpoch" : 1797324381821
+  } ]
+}, {
+  "id" : "local-1797324213169",
+  "name" : "kk-05a-month",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T08:43:32.519GMT",
+    "endTime" : "2026-12-15T08:44:32.715GMT",
+    "lastUpdated" : "2026-12-15T08:44:32.709GMT",
+    "duration" : 60196,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797324272715,
+    "lastUpdatedEpoch" : 1797324272709,
+    "startTimeEpoch" : 1797324212519
+  } ]
+}, {
+  "id" : "local-1797323848526",
+  "name" : "kk-05a-build",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T08:37:27.838GMT",
+    "endTime" : "2026-12-15T08:39:29.802GMT",
+    "lastUpdated" : "2026-12-15T08:39:29.797GMT",
+    "duration" : 121964,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797323969802,
+    "lastUpdatedEpoch" : 1797323969797,
+    "startTimeEpoch" : 1797323847838
+  } ]
+}, {
+  "id" : "local-1797322740095",
+  "name" : "kk-05a-b9-quant",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T08:18:59.258GMT",
+    "endTime" : "2026-12-15T08:21:46.893GMT",
+    "lastUpdated" : "2026-12-15T08:21:46.889GMT",
+    "duration" : 167635,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797322906893,
+    "lastUpdatedEpoch" : 1797322906889,
+    "startTimeEpoch" : 1797322739258
+  } ]
+}, {
+  "id" : "local-1797322047712",
+  "name" : "kk-05a-b9-quant",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T08:07:26.724GMT",
+    "endTime" : "2026-12-15T08:09:49.029GMT",
+    "lastUpdated" : "2026-12-15T08:09:49.025GMT",
+    "duration" : 142305,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797322189029,
+    "lastUpdatedEpoch" : 1797322189025,
+    "startTimeEpoch" : 1797322046724
+  } ]
+}, {
+  "id" : "local-1797321264802",
+  "name" : "kk-05a-history-diag",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T07:54:23.984GMT",
+    "endTime" : "2026-12-15T08:06:13.254GMT",
+    "lastUpdated" : "2026-12-15T08:06:13.249GMT",
+    "duration" : 709270,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797321973254,
+    "lastUpdatedEpoch" : 1797321973249,
+    "startTimeEpoch" : 1797321263984
+  } ]
+}, {
+  "id" : "local-1797320666696",
+  "name" : "kk-05a-diagnosis",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T07:44:26.017GMT",
+    "endTime" : "2026-12-15T07:48:59.175GMT",
+    "lastUpdated" : "2026-12-15T07:48:59.169GMT",
+    "duration" : 273158,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797320939175,
+    "lastUpdatedEpoch" : 1797320939169,
+    "startTimeEpoch" : 1797320666017
+  } ]
+}, {
+  "id" : "local-1797320559779",
+  "name" : "SparkSQL::172.20.0.2",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T07:42:39.128GMT",
+    "endTime" : "2026-12-15T07:42:44.788GMT",
+    "lastUpdated" : "2026-12-15T07:42:44.781GMT",
+    "duration" : 5660,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797320564788,
+    "lastUpdatedEpoch" : 1797320564781,
+    "startTimeEpoch" : 1797320559128
+  } ]
+}, {
+  "id" : "local-1797320528719",
+  "name" : "SparkSQL::172.20.0.2",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T07:42:08.062GMT",
+    "endTime" : "2026-12-15T07:42:15.141GMT",
+    "lastUpdated" : "2026-12-15T07:42:15.137GMT",
+    "duration" : 7079,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797320535141,
+    "lastUpdatedEpoch" : 1797320535137,
+    "startTimeEpoch" : 1797320528062
+  } ]
+}, {
+  "id" : "local-1797268688707",
+  "name" : "kk-05a-diagnosis",
+  "attempts" : [ {
+    "startTime" : "2026-12-14T17:18:08.050GMT",
+    "endTime" : "2026-12-14T17:20:29.420GMT",
+    "lastUpdated" : "2026-12-14T17:20:29.417GMT",
+    "duration" : 141370,
+    "sparkUser" : "jovyan",
+    "completed" : true,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : 1797268829420,
+    "lastUpdatedEpoch" : 1797268829417,
+    "startTimeEpoch" : 1797268688050
+  } ]
+}, {
+  "id" : "local-1797340314661",
+  "name" : "kk-05a-build",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T13:11:53.226GMT",
+    "endTime" : "1969-12-31T23:59:59.999GMT",
+    "lastUpdated" : "2026-12-17T08:58:08.679GMT",
+    "duration" : 0,
+    "sparkUser" : "jovyan",
+    "completed" : false,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : -1,
+    "lastUpdatedEpoch" : 1797497888679,
+    "startTimeEpoch" : 1797340313226
+  } ]
+}, {
+  "id" : "local-1797331964408",
+  "name" : "kk-05a-build",
+  "attempts" : [ {
+    "startTime" : "2026-12-15T10:52:43.661GMT",
+    "endTime" : "1969-12-31T23:59:59.999GMT",
+    "lastUpdated" : "2026-12-17T08:58:09.321GMT",
+    "duration" : 0,
+    "sparkUser" : "jovyan",
+    "completed" : false,
+    "appSparkVersion" : "4.1.2",
+    "endTimeEpoch" : -1,
+    "lastUpdatedEpoch" : 1797497889321,
+    "startTimeEpoch" : 1797331963661
+  } ]
+} ]

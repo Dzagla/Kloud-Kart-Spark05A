@@ -1,0 +1,3 @@
+ Container 05a-pandas-run-54084c046cb6 Creating 
+ Container 05a-pandas-run-54084c046cb6 Created 
+single_machine wrote 74 promotions in 52.5s

@@ -2,6 +2,7 @@
 *.pyc
 __pycache__/
 .ipynb_checkpoints/
+.vscode/
 
 Kloud_Kart_Assignment.md
 GUIDE.md

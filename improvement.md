@@ -8,7 +8,7 @@ Two failure modes from this project are silent unless explicitly checked across 
 
 ## What I built
 
-Added a dedicated **`verify` subcommand** to [work/pipeline.py](file:///c:/Users/DonatusZagla/Desktop/NSS/DE05/Labs/05A/work/pipeline.py) (`spark-submit /home/jovyan/work/pipeline.py verify`) that acts as a non-destructive read-only release gate after any `build`, `month`, `corrections`, `promo`, or `maintain` run, and automatically saves an audit log to `work/results/`. In one pass it validates:
+Added a dedicated **`verify` subcommand** to [work/pipeline.py](work/pipeline.py) (`spark-submit /home/jovyan/work/pipeline.py verify`) that acts as a non-destructive read-only release gate after any `build`, `month`, `corrections`, `promo`, or `maintain` run, and automatically saves an audit log to `work/results/`. In one pass it validates:
 1. **`run_log` completeness:** Fails loudly if any `'started'` row lacks a matching `'ok'` or `'failed'` row.
 2. **Independent footer reconciliation:** Reads `num_rows` directly from all `9,254` raw Parquet file footers via `pyarrow.parquet` (bypassing Spark raw re-scans) and asserts `raw_rows == curated_rows + rejected_rows` (`delta == 0`) with zero `NULL` reject reasons.
 3. **Module 5B primary-key contract:** Verifies `count(*) == count(DISTINCT key)` across all `107,493,310` `events` (`event_id`) and `5,089,479` `order_lines` (`(order_id, line_no)`).

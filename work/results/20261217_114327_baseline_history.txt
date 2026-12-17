@@ -1,0 +1,5 @@
+ Container 05a-pandas-run-8d1027a61c81 Creating 
+ Container 05a-pandas-run-8d1027a61c81 Created 
+reading 9,229 files from /home/jovyan/data/history/clickstream
+
+exit=137

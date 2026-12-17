@@ -1,0 +1,15 @@
+command: report
+started: 2026-12-17T11:38:49
+machine: Spark container: 4 CPUs / 6 GB
+dataset: history (/home/jovyan/data/history, ns=kk)
+
+[report:cleaned] computed 74 promotions; sample:
+  {'promo_code': 'FS2410A', 'category': 'Fashion', 'starts_at_local': datetime.datetime(2024, 10, 7, 20, 0), 'views': 48267, 'cart_adds': 6615, 'purchases': 3182, 'orders': 1708, 'revenue_ghs': 1009490.67, 'view_to_buy': 0.0659}
+  {'promo_code': 'FS2410B', 'category': 'Groceries', 'starts_at_local': datetime.datetime(2024, 10, 14, 20, 0), 'views': 46691, 'cart_adds': 6485, 'purchases': 3241, 'orders': 1698, 'revenue_ghs': 170890.18, 'view_to_buy': 0.0694}
+  {'promo_code': 'FS2410C', 'category': 'Appliances', 'starts_at_local': datetime.datetime(2024, 10, 17, 10, 0), 'views': 46458, 'cart_adds': 6338, 'purchases': 3271, 'orders': 1685, 'revenue_ghs': 5420031.79, 'view_to_buy': 0.0704}
+  {'promo_code': 'FS2411A', 'category': 'Groceries', 'starts_at_local': datetime.datetime(2024, 11, 2, 18, 0), 'views': 56057, 'cart_adds': 7627, 'purchases': 3722, 'orders': 1920, 'revenue_ghs': 248989.23, 'view_to_buy': 0.0664}
+  {'promo_code': 'FS2411B', 'category': 'Phones and Accessories', 'starts_at_local': datetime.datetime(2024, 11, 13, 10, 0), 'views': 51456, 'cart_adds': 6987, 'purchases': 3168, 'orders': 1649, 'revenue_ghs': 2841193.43, 'view_to_buy': 0.0616}
+report: 179.9 s
+
+status: ok
+seconds: 180.3
