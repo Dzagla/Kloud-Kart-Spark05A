@@ -80,7 +80,7 @@ Confirm after completion:
    spark-submit /home/jovyan/work/pipeline.py corrections
    spark-submit /home/jovyan/work/pipeline.py promo
    ```
-   **Warning on tag preservation:** Do **not** run `corrections` twice back-to-back without a `build` in between—re-running `corrections` directly on an already-corrected table overwrites the `pre_corrections` tag with an already-corrected snapshot (`pipeline.py` skips re-tagging `pre_corrections` if `current_snapshot` already equals `post_corrections`, but a partial `month` rerun creates a new snapshot so `pre_corrections` would capture a half-corrected table). For full audit reproducibility across months, run `build` -> `evolve` -> `corrections` -> `promo`.
+   **Warning on tag preservation (`pre_corrections` validity rule):** **`pre_corrections` is valid only after a full `build` (`build -> evolve -> corrections -> promo`).** Do **not** run `corrections` twice back-to-back without rebuilding first: `pipeline.py` aborts if the table is still sitting at `post_corrections`, and if a partial `month YYYY-MM` rerun ran in between, the table holds a half-corrected mix (uncorrected in the reprocessed month, corrected in untouched months) so `pipeline.py` intentionally keeps any existing `pre_corrections` tag rather than tagging a mixed snapshot. Whenever you need a clean pre-vs-post baseline across all months, run the full sequence: `build` -> `evolve` -> `corrections` -> `promo`.
 3. Confirm monthly counts look sane and only 1 partition changed in `.snapshots`:
    ```sql
    SELECT date_format(order_ts, 'yyyy-MM') AS m, count(*) AS rows
@@ -120,30 +120,32 @@ Named tags that survive snapshot expiry (`maintain`): `pre_corrections` and `pos
 
 ## 5. Clean up leftovers
 
-Uncommitted Parquet files from a killed write are orphans. **Never** run `remove_orphan_files` while any job is writing to the table. Always run `dry_run => true` first and pick a timestamp safely **after** the killed run stopped (or **before** any active job started—when no job is running and you want to clear leftovers from an immediately preceding crash, verify the dry-run list contains only uncommitted files from the failed run before deleting).
+Uncommitted Parquet files from a killed write are orphans. **Never** run `remove_orphan_files` while any job is writing to the table. Always run `dry_run => true` first.
+
+**Important Iceberg 24-hour safety guard (confirmed in rehearsal):** Iceberg's `remove_orphan_files` SQL procedure rejects any `older_than` interval less than **24 hours** ago (`IllegalArgumentException: Cannot remove orphan files with an interval less than 24 hours`), while its default without `older_than` is 3 days. Because Iceberg snapshots ignore uncommitted orphan files, leaving a fresh crash's orphans untouched for 24 hours is completely safe for readers—clean them after 24 hours with a cutoff `<= now - 24h` (as `pipeline.py maintain` does automatically via `ORPHAN_OLDER_THAN_HOURS = 24`).
 
 ```sql
--- Step 1: Dry run first (list candidate orphan files)
+-- Step 1: Dry run first with a timestamp at least 24 hours in the past
 CALL lake.system.remove_orphan_files(
   table => 'kk.events',
-  older_than => TIMESTAMP '<YYYY-MM-DD HH:MM:SS>',
+  older_than => TIMESTAMP '<YYYY-MM-DD HH:MM:SS (>= 24h ago)>',
   dry_run => true
 );
 
 CALL lake.system.remove_orphan_files(
   table => 'kk.order_lines',
-  older_than => TIMESTAMP '<YYYY-MM-DD HH:MM:SS>',
+  older_than => TIMESTAMP '<YYYY-MM-DD HH:MM:SS (>= 24h ago)>',
   dry_run => true
 );
 
 -- Step 2: Only if dry_run lists uncommitted leftovers (never live data files), delete them
 CALL lake.system.remove_orphan_files(
   table => 'kk.events',
-  older_than => TIMESTAMP '<same timestamp>'
+  older_than => TIMESTAMP '<same timestamp >= 24h ago>'
 );
 ```
 
-*(Note: Iceberg's default `older_than` is 3 days ago, so a newly crashed run's uncommitted files will not show up unless you pass `older_than => TIMESTAMP '<time after the crash>'`. Only pass a recent timestamp after confirming `ps aux` shows zero active writers.)*
+*(If a full-rebuild scratch or temporary staging cleanup is ever urgent before 24 hours, only use the Iceberg Java Action API after verifying zero active jobs with `ps aux`; never delete active warehouse directories manually.)*
 
 ---
 

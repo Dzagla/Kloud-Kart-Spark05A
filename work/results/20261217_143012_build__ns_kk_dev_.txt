@@ -1,0 +1,6 @@
+command: build [ns=kk_dev]
+started: 2026-12-17T14:30:12
+machine: Spark container: 4 CPUs / 6 GB
+dataset: dev (/home/jovyan/data/dev, ns=kk_dev)
+
+[events] drift check OK: 9,198 files verified in 1.61s

@@ -41,7 +41,7 @@ Two separate failures occurred on `pipeline.py corrections` before the clean reb
 - **Right:** Section 1 (`Did the last run finish?`) caught the `failed` status via `run_log`, and inspecting `.refs` / log snapshot IDs confirmed the merge commit had already landed cleanly before acting.
 - **Wrong / Missing:** `runbooks/recovery.md` did not warn that:
   1. Re-running `month YYYY-MM` overwrites that month from raw exports and silently reverts Finance's corrections for that month unless `corrections` is re-run.
-  2. Re-running `corrections` immediately after a failure—or back-to-back without `build`—overwrites `pre_corrections` with post-merge data.
+  2. `pre_corrections` is only clean and valid after a full `build` (`build -> evolve -> corrections -> promo`)—re-running `corrections` after a partial `month` rerun without `build` would see a half-corrected snapshot unless the pipeline refuses to move `pre_corrections`.
 
 ---
 

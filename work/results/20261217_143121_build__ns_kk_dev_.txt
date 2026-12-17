@@ -1,0 +1,13 @@
+command: build [ns=kk_dev]
+started: 2026-12-17T14:31:21
+machine: Spark container: 4 CPUs / 6 GB
+dataset: dev (/home/jovyan/data/dev, ns=kk_dev)
+
+[events] drift check OK: 9,198 files verified in 1.37s
+[events] 2024-10-01 -> 2026-10-01: raw 2,165,073 = curated 2,156,785 + rejected 8,288
+[order_lines] drift check OK: 25 files verified in 0.01s
+[order_lines] 2024-10-01 -> 2026-10-01: raw 106,023 = curated 101,727 + rejected 4,296
+build [ns=kk_dev]: 77.5 s
+
+status: ok
+seconds: 77.7
