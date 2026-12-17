@@ -10,7 +10,7 @@ Across 74 promotions from October 2024 to September 2026, Marketing's sales-lift
 
 - Flash sales (72 events) generated GH₵ 399 million in extra net sales over comparable ordinary days against GH₵ 98 million in discounts (roughly four times the discount cost). Everyday retail shoppers drove most of that gain even excluding our largest wholesale buyer.
 - Black Friday (2 events) generated GH₵ 13 million in extra net sales against GH₵ 6.7 million in discounts (roughly twice the discount cost).
-- Fixing a one-hour mobile clock bug recovered nearly half of missing flash-sale orders across 14 months, removing duplicate exports stopped double-counting in November 2025, and applying Finance's missing mobile adjustments added GH₵ 347,583 in discounts with locked before-and-after records preserved.
+- Fixing a one-hour mobile clock bug recovered a large share of mobile orders inside two-hour flash-sale windows across 14 months, removing duplicate exports stopped double-counting in November 2025, and applying Finance's missing mobile adjustments added GH₵ 347,583 in discounts with locked before-and-after records preserved.
 
 ## What I built
 

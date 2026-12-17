@@ -2,14 +2,14 @@
 
 - **Date:** 2026-12-17
 - **Severity:** Low (planned rehearsal in scratch namespace `lake.kk_dev`; production `lake.kk` untouched)
-- **Status:** Resolved (runbook verified and Section 5 updated)
+- **Status:** Rehearsed on dev (runbook §5 updated)
 - **Evidence log:** `work/results/*_drill1_rehearsal.txt` (`2026-12-17 14:28 UTC` run)
 
 ---
 
 ## Summary
 
-To validate `runbooks/recovery.md` under a real mid-write process kill before instructor drills, a `pipeline.py build` job targeting scratch namespace `lake.kk_dev` (`/home/jovyan/data/dev`) was killed mid-execution with `pkill -9 -f pipeline.py`. Iceberg's per-table commit atomicity preserved the prior clean snapshots with zero half-written data visible to readers; recovery succeeded in `77.5 s` with exact row reconciliation, while orphan cleanup dry-run exposed a runbook assumption mismatch around Iceberg's 24-hour minimum safety interval.
+To test `runbooks/recovery.md` under a real mid-write process kill before instructor drills, a `pipeline.py build` job targeting scratch namespace `lake.kk_dev` (`/home/jovyan/data/dev`) was killed mid-execution with `pkill -9 -f pipeline.py` (~`37 s` after start). Iceberg's per-table commit atomicity preserved the prior clean snapshots with zero half-written data visible to readers; recovery succeeded in `77.5 s` with exact row reconciliation, while orphan cleanup dry-run exposed a runbook assumption mismatch around Iceberg's 24-hour minimum safety interval. Because the kill landed ~`37 s` into the run (before either table committed), this rehearsal confirmed per-table rollback atomicity, while the multi-table window between `events` commit and `order_lines` commit remains verified by design analysis rather than tripped in this specific kill.
 
 ---
 
@@ -30,7 +30,7 @@ To validate `runbooks/recovery.md` under a real mid-write process kill before in
 ## Detection, Reader Visibility & Impact on Client Numbers
 
 - **Detection:** Immediate via `SELECT * FROM lake.kk_dev.run_log ORDER BY at` showing `run_id = 821387e9` stuck in `started` with no `ok`/`failed` row and zero active `pipeline.py` processes in `ps aux`.
-- **Could Adwoa see a half-written result?** **No.** Iceberg commits atomically per table: queries during and after the kill read clean baseline snapshots `8180970139176228399` and `6226699505433535456`. (As documented in `runbooks/recovery.md` §2, had `pkill` landed strictly *between* `events` commit and `order_lines` commit, `events` would have reflected the new run while `order_lines` still reflected the old one—still atomic per table, resolved immediately by re-running the failed scope.)
+- **Could Adwoa see a half-written result?** **No.** Iceberg commits atomically per table: queries during and after the kill read clean baseline snapshots `8180970139176228399` and `6226699505433535456`. Because this ~`37 s` kill landed before `events` committed, it did not hit the window *between* `events` commit (~`47 s`) and `order_lines` commit (~`74 s`); as stated in `runbooks/recovery.md` §2, a kill inside that inter-table window would leave `events` on the new run while `order_lines` stayed on the old run until `build` is re-run.
 - **Impact on Nana's numbers:** Zero (`dev` scratch namespace; production `lake.kk` untouched).
 
 ---
@@ -39,7 +39,7 @@ To validate `runbooks/recovery.md` under a real mid-write process kill before in
 
 - **Right:**
   - `run_log` (`started` with `NULL` seconds) pinpointed the killed run immediately.
-  - `.snapshots` confirmed no partial commit landed, and re-running the identical idempotent `build` command recovered exact reconciled totals (`2,156,785` events, `101,727` order lines).
+  - `.snapshots` confirmed no partial commit landed, and re-running the identical idempotent `build` command recovered exact reconciled totals (`2,156,785` events, `101,727` order lines) on `dev`.
 - **Wrong (fixed after rehearsal):**
   - Runbook §5 instructed operators to pass a timestamp *just after the crash* (`<time after crash>`) to `CALL lake.system.remove_orphan_files(...)` for immediate cleanup. Iceberg 1.11.0 rejects any SQL `older_than` interval shorter than **24 hours** (`IllegalArgumentException`). Uncommitted orphan files are ignored by readers anyway, so cleanup runs safely via `maintain()` after the 24-hour boundary (`ORPHAN_OLDER_THAN_HOURS = 24`).
 
