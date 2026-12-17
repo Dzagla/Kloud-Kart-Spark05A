@@ -1,0 +1,12 @@
+command: corrections
+started: 2026-12-16T13:03:14
+machine: Spark container: 4 CPUs / 6 GB
+dataset: history (/home/jovyan/data/history, ns=kk)
+
+[corrections] raw=1891, deduped=1889 (dups_removed=2), unmatched=5, matched=1884
+corrections merged. before=4591849114658534525 after=546252519181409862
+Show it:  SELECT ... FROM lake.kk.order_lines VERSION AS OF 'pre_corrections'   vs   VERSION AS OF 'post_corrections'
+error: AnalysisException()
+
+status: failed
+seconds: 33.0

@@ -2,20 +2,26 @@
 Kloud Kart 05A: the whole pipeline, in ONE file.
 
 Run inside the Spark container, from the folder holding this file:
-    python pipeline.py build              # full rebuild (events + order lines)
-    python pipeline.py month 2025-03      # reprocess ONE month, nothing else touched
-    python pipeline.py corrections        # merge Finance's corrections
-    python pipeline.py evolve             # mid-lab change: new column + new partition layout
-    python pipeline.py promo              # promotion-performance table
-    python pipeline.py maintain           # compaction, snapshot expiry, orphan clean-up
+    spark-submit /home/jovyan/work/pipeline.py build              # full rebuild (events + order lines)
+    spark-submit /home/jovyan/work/pipeline.py month 2025-03      # reprocess ONE month, nothing else touched
+    spark-submit /home/jovyan/work/pipeline.py report             # Spark baseline equivalent of analyst_promo_report.py
+    spark-submit /home/jovyan/work/pipeline.py corrections        # merge Finance's corrections
+    spark-submit /home/jovyan/work/pipeline.py evolve             # mid-lab change: new column + new partition layout
+    spark-submit /home/jovyan/work/pipeline.py promo              # promotion-performance table
+    spark-submit /home/jovyan/work/pipeline.py maintain           # compaction, snapshot expiry, orphan clean-up
+    spark-submit /home/jovyan/work/pipeline.py verify             # post-run reconciliation, uniqueness, and run_log gate
 
-Every command writes a started / ok / failed row to lake.kk.run_log, so a killed
+Optional flags (may appear before or after the subcommand):
+    --data /home/jovyan/data/dev        override raw input folder (default: /home/jovyan/data/history)
+    --ns kk_dev                         override Iceberg namespace (default: kk)
+
+Every command writes a started / ok / failed row to lake.<ns>.run_log, so a killed
 run is visible (a 'started' row with no 'ok') and every run is timed for free.
-
-Search this file for TODO (something to fill in) and DECISION (something you choose
-and defend in an ADR). Nothing here is secret: no passwords belong in this file.
 """
+import argparse
 import glob
+import os
+import re
 import sys
 import time
 import uuid
@@ -23,138 +29,408 @@ from datetime import datetime, timedelta
 
 from pyspark.sql import SparkSession, Window
 from pyspark.sql import functions as F
-from pyspark.sql.types import (  # noqa: F401  (you will use these in the schemas)
-    DateType, DecimalType, DoubleType, IntegerType, LongType, StringType,
-    StructField, StructType, TimestampType,
+from pyspark.sql.types import (
+    DateType, DecimalType, DoubleType, IntegerType, LongType,
+    StringType, StructField, StructType, TimestampType,
 )
 
 # ----------------------------------------------------------------------------
 # CONFIG
 # ----------------------------------------------------------------------------
-RAW = "/data/raw"                 # TODO: where the generator wrote the exports (read-only: never touch them)
+RAW = os.environ.get("RAW_DATA_DIR", "/home/jovyan/data/history")
 CATALOG, NS = "lake", "kk"
-EVENTS = f"{CATALOG}.{NS}.events"
-LINES = f"{CATALOG}.{NS}.order_lines"
-REJECTS = f"{CATALOG}.{NS}.rejects"
-PROMO = f"{CATALOG}.{NS}.promo_performance"
-RUN_LOG = f"{CATALOG}.{NS}.run_log"
 
 HISTORY_START, HISTORY_END = "2024-10-01", "2026-10-01"   # END is exclusive
 
-# Spark settings you are allowed to change while tuning. Change ONE at a time, record
-# before/after in runtime_report.md. Container CPU/memory limits are NOT yours to raise.
+# Spark settings tuned one change at a time in Stage G (documented in runtime_report.md).
+# Container CPU/memory limits (4 CPUs / 6 GB) are NEVER raised.
 TUNING = {
-    # "spark.sql.shuffle.partitions": "200",    # default 200
-    # "spark.sql.adaptive.enabled": "true",     # default true
+    # Kept at default 200 shuffle partitions (32 caused 30.0 GiB mem / 7.9 GiB disk spill).
+    "spark.sql.files.openCostInBytes": "262144",
 }
 
-# DECISION (layout ADR): file size, compression. Start here, then experiment.
+# Starting table properties (revisited in Stage G layout experiments / ADR 002).
 TABLE_PROPS = {
     "write.parquet.compression-codec": "zstd",
     "write.target-file-size-bytes": str(128 * 1024 * 1024),
 }
 
 # ----------------------------------------------------------------------------
-# SOURCES: explicit schema for every raw export (no inference, no merging).
-# Look at the real files first (diagnosis step), then write the schema by hand.
-# Until you do, the pipeline stops with a clear message instead of guessing.
+# EXPLICIT SCHEMAS (one per era/source; no inference, no merging)
 # ----------------------------------------------------------------------------
-EVENTS_SCHEMA = None        # TODO: StructType([...])
-LINES_SCHEMA = None         # TODO: StructType([...])
-CORRECTIONS_SCHEMA = None   # TODO: StructType([...])
+LEGACY_EVENTS_SCHEMA = StructType([
+    StructField("event_id", StringType(), True),
+    StructField("session_id", StringType(), True),
+    StructField("customer_id", LongType(), True),
+    StructField("product_id", IntegerType(), True),
+    StructField("event_type", StringType(), True),
+    StructField("event_ts", TimestampType(), True),
+    StructField("price_ghs", DoubleType(), True),
+    StructField("device", StringType(), True),
+    StructField("city", StringType(), True),
+    StructField("referrer", StringType(), True),
+    StructField("order_id", StringType(), True),
+])
 
-SOURCES = {
-    "events": dict(
-        path=f"{RAW}/events",            # TODO: confirm folder name
-        schema=EVENTS_SCHEMA, table=EVENTS,
-        ts="event_ts",                   # TODO: confirm the event-time column
-        key=["event_id"],                # DECISION: what makes an event unique?
-        rules=[],                        # TODO: see "rules" below
-    ),
-    "order_lines": dict(
-        path=f"{RAW}/order_lines",       # TODO: confirm folder name
-        schema=LINES_SCHEMA, table=LINES,
-        ts="order_ts",                   # TODO: confirm the order-time column
-        key=["order_id", "line_no"],     # DECISION: what makes an order line unique?
-        rules=[],                        # TODO: see "rules" below
-    ),
+PLATFORM_EVENTS_SCHEMA = StructType([
+    StructField("event_id", StringType(), True),
+    StructField("session_id", StringType(), True),
+    StructField("customer_id", LongType(), True),
+    StructField("product_id", IntegerType(), True),
+    StructField("event_type", StringType(), True),
+    StructField("event_ts", TimestampType(), True),
+    StructField("price_pesewas", LongType(), True),
+    StructField("device", StringType(), True),
+    StructField("city", StringType(), True),
+    StructField("referrer", StringType(), True),
+    StructField("order_id", StringType(), True),
+    StructField("app_version", StringType(), True),
+])
+
+LEGACY_ORDERS_SCHEMA = StructType([
+    StructField("order_id", StringType(), True),
+    StructField("line_no", IntegerType(), True),
+    StructField("customer_id", LongType(), True),
+    StructField("product_id", IntegerType(), True),
+    StructField("quantity", IntegerType(), True),
+    StructField("unit_price_ghs", DecimalType(12, 2), True),
+    StructField("discount_ghs", DecimalType(12, 2), True),
+    StructField("promo_code", StringType(), True),
+    StructField("order_ts", TimestampType(), True),
+    StructField("channel", StringType(), True),
+    StructField("city", StringType(), True),
+    StructField("status", StringType(), True),
+    StructField("exported_at", TimestampType(), True),
+])
+
+PLATFORM_ORDERS_SCHEMA = StructType([
+    StructField("order_id", StringType(), True),
+    StructField("line_no", IntegerType(), True),
+    StructField("customer_id", StringType(), True),
+    StructField("product_id", IntegerType(), True),
+    StructField("quantity", IntegerType(), True),
+    StructField("unit_price_ghs", DecimalType(12, 2), True),
+    StructField("discount_ghs", DecimalType(12, 2), True),
+    StructField("promo_code", StringType(), True),
+    StructField("order_ts", TimestampType(), True),
+    StructField("channel", StringType(), True),
+    StructField("city", StringType(), True),
+    StructField("status", StringType(), True),
+    StructField("exported_at", TimestampType(), True),
+])
+
+PRODUCTS_SCHEMA = StructType([
+    StructField("product_id", IntegerType(), True),
+    StructField("product_name", StringType(), True),
+    StructField("category", StringType(), True),
+    StructField("subcategory", StringType(), True),
+    StructField("brand", StringType(), True),
+    StructField("list_price_ghs", DecimalType(12, 2), True),
+    StructField("launched_on", DateType(), True),
+])
+
+PROMOS_SCHEMA = StructType([
+    StructField("promo_code", StringType(), True),
+    StructField("promo_name", StringType(), True),
+    StructField("category", StringType(), True),
+    StructField("hero_product_id", IntegerType(), True),
+    StructField("discount_pct", IntegerType(), True),
+    StructField("starts_at_local", StringType(), True),
+    StructField("ends_at_local", StringType(), True),
+])
+
+CORRECTIONS_SCHEMA = StructType([
+    StructField("order_id", StringType(), True),
+    StructField("line_no", IntegerType(), True),
+    StructField("correct_discount_ghs", DecimalType(12, 2), True),
+    StructField("reason", StringType(), True),
+    StructField("raised_on", StringType(), True),
+])
+
+# Expected PyArrow type prefixes per Spark StructField type for strict footer drift detection.
+_EXPECTED_PA_TYPES = {
+    StringType(): ("string", "large_string"),
+    IntegerType(): ("int32",),
+    LongType(): ("int64",),
+    DoubleType(): ("double",),
+    TimestampType(): ("timestamp[us]", "timestamp[us, tz=UTC]"),
+    DecimalType(12, 2): ("decimal128(12, 2)",),
 }
-# "rules" = ordered list of (reason, condition_that_means_BAD). First match wins, and the
-# row goes to lake.kk.rejects with that reason instead of vanishing. Example shape:
-#     ("negative_quantity", F.col("quantity") < 0)
-# Write every condition so it can never evaluate to NULL (use isNull / coalesce),
-# otherwise a bad row slips through silently. 'duplicate' is added for you, last.
 
-# Corrections (Finance). DECISIONS: how to match a correction to a line, and what it changes.
-CORRECTIONS_PATH = f"{RAW}/corrections"                 # TODO: confirm
-MERGE_ON = None        # TODO e.g. "t.order_id = c.order_id AND t.line_no = c.line_no"
-MERGE_SET = None       # TODO e.g. "t.net_amount = c.corrected_amount"
-                       # after `evolve`, also set the reason: ", t.correction_reason = c.<reason col>"
+# Ordered reject rules (first match wins; never evaluate to NULL). Built lazily after SparkSession starts
+# because PySpark 4 requires an active SparkContext for F.col(...) / F.lit(...).
+def get_sources():
+    event_rules = [
+        ("missing_key", F.col("event_id").isNull() | (F.trim(F.col("event_id")) == "")),
+        (
+            "out_of_range_ts",
+            F.col("event_ts").isNull()
+            | (F.col("event_ts") < F.lit(HISTORY_START).cast("timestamp"))
+            | (F.col("event_ts") >= F.lit(HISTORY_END).cast("timestamp")),
+        ),
+        ("negative_price", F.coalesce(F.col("price_ghs") < 0, F.lit(False))),
+    ]
 
-# Mid-lab change request. DECISION: which tables get the new day layout?
-PARTITION_CHANGE_TABLES = [LINES]
-OLD_PARTITION_FIELD = "order_ts_month"   # TODO verify: DESCRIBE TABLE EXTENDED lake.kk.order_lines
+    order_rules = [
+        (
+            "missing_key",
+            F.col("order_id").isNull() | (F.trim(F.col("order_id")) == "") | F.col("line_no").isNull(),
+        ),
+        (
+            "out_of_range_ts",
+            F.col("order_ts").isNull()
+            | (F.col("order_ts") < F.lit(HISTORY_START).cast("timestamp"))
+            | (F.col("order_ts") >= F.lit(HISTORY_END).cast("timestamp")),
+        ),
+        ("non_positive_qty", F.col("quantity").isNull() | (F.col("quantity") <= 0)),
+        ("negative_price", F.col("unit_price_ghs").isNull() | (F.col("unit_price_ghs") < 0)),
+        (
+            "invalid_discount",
+            F.col("discount_ghs").isNull()
+            | (F.col("discount_ghs") < 0)
+            | (F.col("discount_ghs") > F.col("quantity") * F.col("unit_price_ghs")),
+        ),
+    ]
 
-# Maintenance. DECISION: how much history to keep (see the warning in maintain()).
+    return {
+        "events": dict(
+            sub="clickstream",
+            ts="event_ts",
+            key=["event_id"],
+            order_cols=[F.col("_file_path").desc()],
+            rules=event_rules,
+        ),
+        "order_lines": dict(
+            sub="orders",
+            ts="order_ts",
+            key=["order_id", "line_no"],
+            order_cols=[F.col("exported_at").desc(), F.col("_file_path").desc()],
+            rules=order_rules,
+        ),
+    }
+
+
+SOURCE_SUBDIRS = {"events": "clickstream", "order_lines": "orders"}
+SOURCE_TS = {"events": "event_ts", "order_lines": "order_ts"}
+
+MERGE_ON = "t.order_id = c.order_id AND t.line_no = c.line_no"
+MERGE_SET = "t.discount_ghs = c.correct_discount_ghs"
+
+PARTITION_CHANGE_TABLES_SUFFIXES = ["order_lines"]
+OLD_PARTITION_FIELD = "order_ts_month"
+
 RETAIN_LAST_SNAPSHOTS = 5
 ORPHAN_OLDER_THAN_HOURS = 24
+
+
+def tbl(ns, name):
+    return f"{CATALOG}.{ns}.{name}"
 
 
 # ----------------------------------------------------------------------------
 # SMALL HELPERS
 # ----------------------------------------------------------------------------
-def get_spark():
-    spark = (SparkSession.builder.appName("kk-05a")
-             .config("spark.sql.session.timeZone", "UTC")   # month boundaries must not depend on the machine
-             .getOrCreate())
+def get_spark(app_name="kk-05a"):
+    spark = (
+        SparkSession.builder.appName(app_name)
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("WARN")
     for k, v in TUNING.items():
         spark.conf.set(k, v)
     return spark
 
 
-def need(value, what):
-    """Stop loudly if a TODO has not been filled in."""
-    if value is None:
-        raise SystemExit(f"TODO not filled in yet: {what}. Open pipeline.py and search for TODO.")
-    return value
-
-
 def scope(col, start, end, full):
-    """Rows of one time range. For the full rebuild, rows with a NULL time are kept too,
-    otherwise they fall outside every month and silently leave the reconciliation."""
+    """Rows of one time range; full rebuild covers the entire raw export."""
+    if full:
+        return F.lit(True)
     c = F.col(col)
-    in_range = (c >= F.lit(start).cast("timestamp")) & (c < F.lit(end).cast("timestamp"))
-    return (in_range | c.isNull()) if full else in_range
+    return (c >= F.lit(start).cast("timestamp")) & (c < F.lit(end).cast("timestamp"))
+
+
+def add_reject_reason(df, rules):
+    """Annotate df with _reject_reason (NULL if valid). First matching rule wins."""
+    reason = F.lit(None).cast("string")
+    for name, bad_cond in reversed(rules):
+        reason = F.when(bad_cond, F.lit(name)).otherwise(reason)
+    return df.withColumn("_reject_reason", reason)
 
 
 def route(df, rules):
     """Split df into (good, bad). bad carries _reject_reason. First matching rule wins."""
-    reason = F.lit(None).cast("string")
-    for name, bad_cond in reversed(rules):
-        reason = F.when(bad_cond, F.lit(name)).otherwise(reason)
-    df = df.withColumn("_reject_reason", reason)
-    return df.filter(F.col("_reject_reason").isNull()), df.filter(F.col("_reject_reason").isNotNull())
+    annotated = add_reject_reason(df, rules)
+    return annotated.filter(F.col("_reject_reason").isNull()), annotated.filter(F.col("_reject_reason").isNotNull())
 
 
-def check_drift(name, cfg):
-    """Drill 2: refuse to run if any export file's columns differ from the expected schema.
-    Reading with an explicit schema would otherwise fill a renamed column with NULLs, silently.
-    (If your exports are hive-partitioned, i.e. col=value folders, take those columns out of `want`.)"""
+def _expected_col_types(schema):
+    return {f.name: _EXPECTED_PA_TYPES[f.dataType] for f in schema.fields}
+
+
+def _discover_era_files(raw_dir, name):
+    """Group parquet files by era pattern and fail loudly on unexpected folder layouts."""
+    root = os.path.join(raw_dir, SOURCE_SUBDIRS[name])
+    all_files = sorted(glob.glob(os.path.join(root, "**", "*.parquet"), recursive=True))
+    if not all_files:
+        raise SystemExit(f"No parquet files found under {root}")
+
+    if name == "events":
+        legacy = [f for f in all_files if "/year=" in f.replace("\\", "/")]
+        platform = [f for f in all_files if "/ingest_date=" in f.replace("\\", "/")]
+        unknown = sorted(set(all_files) - set(legacy) - set(platform))
+        if unknown:
+            raise SystemExit(f"SCHEMA DRIFT in '{name}': {len(unknown)} file(s) outside known era folders: {unknown[:5]}")
+        return [("legacy", legacy, LEGACY_EVENTS_SCHEMA), ("platform", platform, PLATFORM_EVENTS_SCHEMA)]
+
+    # orders: export_date < 2025-08-02 uses int64 customer_id; >= 2025-08-02 uses string customer_id
+    legacy, platform, unknown = [], [], []
+    for f in all_files:
+        m = re.search(r"export_date=(\d{4}-\d{2}-\d{2})", f.replace("\\", "/"))
+        if not m:
+            unknown.append(f)
+        elif m.group(1) < "2025-08-02":
+            legacy.append(f)
+        else:
+            platform.append(f)
+    if unknown:
+        raise SystemExit(f"SCHEMA DRIFT in '{name}': {len(unknown)} file(s) outside export_date=YYYY-MM-DD: {unknown[:5]}")
+    return [("legacy", legacy, LEGACY_ORDERS_SCHEMA), ("platform", platform, PLATFORM_ORDERS_SCHEMA)]
+
+
+def check_drift(raw_dir, name):
+    """Drill 2: stop loudly if any export file's column names or physical types differ from its era schema."""
     try:
         import pyarrow.parquet as pq
     except ImportError:
-        raise SystemExit("pyarrow is needed for the schema-drift check. Install it in the container.")
-    want = set(cfg["schema"].fieldNames())
+        raise SystemExit("pyarrow is needed for the schema-drift check.")
+
+    t0 = time.perf_counter()
+    era_groups = _discover_era_files(raw_dir, name)
     bad = []
-    for f in glob.glob(f"{cfg['path']}/**/*.parquet", recursive=True):
-        got = set(pq.read_schema(f).names)
-        if got != want:
-            bad.append((f, sorted(want - got), sorted(got - want)))
+    total_checked = 0
+    for era_name, files, schema in era_groups:
+        want = _expected_col_types(schema)
+        want_cols = set(want)
+        for f in files:
+            total_checked += 1
+            pa_schema = pq.read_schema(f)
+            got_cols = set(pa_schema.names)
+            if got_cols != want_cols:
+                bad.append((era_name, f, f"missing={sorted(want_cols - got_cols)}, unexpected={sorted(got_cols - want_cols)}"))
+                continue
+            for field in pa_schema:
+                if str(field.type) not in want[field.name]:
+                    bad.append((era_name, f, f"type mismatch on {field.name}: got {field.type}, expected {want[field.name]}"))
+                    break
     if bad:
-        lines = [f"  {f}: missing {m}, unexpected {x}" for f, m, x in bad[:10]]
-        raise SystemExit(f"SCHEMA DRIFT in '{name}': {len(bad)} file(s) differ from the expected columns.\n"
-                         + "\n".join(lines) + "\nNothing was written.")
-    # A changed TYPE (not name) makes Spark's own reader raise, which is also loud. Test both in the drill.
+        lines = [f"  [{era}] {f}: {msg}" for era, f, msg in bad[:10]]
+        raise SystemExit(
+            f"SCHEMA DRIFT in '{name}': {len(bad)} file(s) differ from expected era schema.\n"
+            + "\n".join(lines)
+            + "\nNothing was written."
+        )
+    print(f"[{name}] drift check OK: {total_checked:,} files verified in {time.perf_counter() - t0:.2f}s")
+    return era_groups
+
+
+def prune_era_groups(era_groups, name, start, end):
+    """Prune raw folders for single-month reruns using Stage B5 lag bounds (safe superset)."""
+    s_dt = datetime.strptime(start, "%Y-%m-%d")
+    e_dt = datetime.strptime(end, "%Y-%m-%d")
+    if name == "events":
+        # Legacy folders hold up to 1 month lag; platform ingest_date has 0-7d lag (use +10d margin).
+        ym_lo = s_dt.strftime("%Y-%m")
+        ym_hi = e_dt.strftime("%Y-%m")
+        ing_lo = start
+        ing_hi = (e_dt + timedelta(days=10)).strftime("%Y-%m-%d")
+        pruned = []
+        for era_name, files, schema in era_groups:
+            if era_name == "legacy":
+                keep = [
+                    f for f in files
+                    if (m := re.search(r"year=(\d{4})/month=(\d{2})", f.replace("\\", "/")))
+                    and ym_lo <= f"{m.group(1)}-{m.group(2)}" <= ym_hi
+                ]
+            else:
+                keep = [
+                    f for f in files
+                    if (m := re.search(r"ingest_date=(\d{4}-\d{2}-\d{2})", f.replace("\\", "/")))
+                    and ing_lo <= m.group(1) < ing_hi
+                ]
+            pruned.append((era_name, keep, schema))
+        return pruned
+
+    # Orders: export_date >= start covers month-end exports (M+1-02) and any later re-exports.
+    pruned = []
+    for era_name, files, schema in era_groups:
+        keep = [
+            f for f in files
+            if (m := re.search(r"export_date=(\d{4}-\d{2}-\d{2})", f.replace("\\", "/")))
+            and m.group(1) >= start
+        ]
+        pruned.append((era_name, keep, schema))
+    return pruned
+
+
+def read_normalized(spark, raw_dir, name, era_groups):
+    """Read each era with its explicit StructType (no inference/merging) and conform to one canonical schema."""
+    if name == "events":
+        dfs = []
+        for era_name, files, schema in era_groups:
+            if not files:
+                continue
+            if era_name == "legacy":
+                dirs = sorted({os.path.dirname(f) for f in files})
+                df = (
+                    spark.read.schema(schema).parquet(*dirs)
+                    .withColumn("src_format", F.lit("legacy"))
+                    .withColumn("price_ghs", F.col("price_ghs").cast("decimal(12,2)"))
+                    .withColumn("app_version", F.lit(None).cast("string"))
+                )
+            else:
+                dirs = sorted({os.path.dirname(f) for f in files})
+                df = (
+                    spark.read.schema(schema).parquet(*dirs)
+                    .withColumn("src_format", F.lit("platform"))
+                    .withColumn("customer_id", F.when(F.col("customer_id") == 0, F.lit(None).cast("long")).otherwise(F.col("customer_id")))
+                    .withColumn("event_type", F.when(F.col("event_type") == "view", "page_view")
+                                .when(F.col("event_type") == "add_to_cart", "cart_add")
+                                .otherwise(F.col("event_type")))
+                    .withColumn("price_ghs", (F.col("price_pesewas") / F.lit(100.0)).cast("decimal(12,2)"))
+                    .drop("price_pesewas")
+                )
+            dfs.append(df.withColumn("_file_path", F.col("_metadata.file_path")))
+        out = dfs[0] if len(dfs) == 1 else dfs[0].unionByName(dfs[1])
+        return out.select(
+            "event_id", "session_id", "customer_id", "product_id", "event_type",
+            "event_ts", "price_ghs", "device", "city", "referrer", "order_id",
+            "app_version", "src_format", "_file_path",
+        )
+
+    # orders: normalize customer_id (strip C0* -> long) and repair +1h app clock bug (2025-03..2026-04)
+    dfs = []
+    for era_name, files, schema in era_groups:
+        if not files:
+            continue
+        df = spark.read.schema(schema).parquet(*files).withColumn("src_format", F.lit(era_name))
+        if era_name == "platform":
+            df = df.withColumn("customer_id", F.regexp_replace(F.col("customer_id"), r"^C0*", "").cast("long"))
+        dfs.append(df.withColumn("_file_path", F.col("_metadata.file_path")))
+    out = dfs[0] if len(dfs) == 1 else dfs[0].unionByName(dfs[1])
+    return out.withColumn(
+        "order_ts",
+        F.when(
+            (F.col("channel") == "app")
+            & (F.col("order_ts") >= F.lit("2025-03-01 01:00:00").cast("timestamp"))
+            & (F.col("order_ts") < F.lit("2026-05-01 01:00:00").cast("timestamp")),
+            F.col("order_ts") - F.expr("INTERVAL 1 HOUR"),
+        ).otherwise(F.col("order_ts")),
+    ).select(
+        "order_id", "line_no", "customer_id", "product_id", "quantity",
+        "unit_price_ghs", "discount_ghs", "promo_code", "order_ts",
+        "channel", "city", "status", "exported_at", "src_format", "_file_path",
+    )
 
 
 def write_scoped(spark, df, table, ts_col, cond):
@@ -165,7 +441,11 @@ def write_scoped(spark, df, table, ts_col, cond):
             w = w.tableProperty(k, v)
         w.create()
     else:
-        df.writeTo(table).overwrite(cond)
+        target_fields = spark.table(table).schema.fields
+        for field in target_fields:
+            if field.name not in df.columns:
+                df = df.withColumn(field.name, F.lit(None).cast(field.dataType))
+        df.select([f.name for f in target_fields]).writeTo(table).overwrite(cond)
 
 
 def current_snapshot(spark, table):
@@ -175,88 +455,209 @@ def current_snapshot(spark, table):
 # ----------------------------------------------------------------------------
 # BUILD: one function does the full rebuild AND the single month, so they cannot disagree.
 # ----------------------------------------------------------------------------
-def build_source(spark, name, start, end, full):
-    cfg = SOURCES[name]
-    schema = need(cfg["schema"], f"{name} schema")
-    check_drift(name, cfg)
-
+def build_source(spark, raw_dir, ns, name, start, end, full):
+    cfg = get_sources()[name]
+    era_groups = check_drift(raw_dir, name)
+    if not full:
+        era_groups = prune_era_groups(era_groups, name, start, end)
     ts = cfg["ts"]
-    raw = spark.read.schema(schema).parquet(cfg["path"]).filter(scope(ts, start, end, full))
+    raw = read_normalized(spark, raw_dir, name, era_groups).filter(scope(ts, start, end, full))
 
-    # DECISION: which copy of a duplicate to keep (here: the latest). Also check in your diagnosis
-    # that duplicates never sit in different months, or a one-month rerun will differ from a full rebuild.
-    w = Window.partitionBy(*cfg["key"]).orderBy(F.col(ts).desc())
+    w = Window.partitionBy(*cfg["key"]).orderBy(*cfg["order_cols"])
     raw = raw.withColumn("_rn", F.row_number().over(w))
     good, bad = route(raw, cfg["rules"] + [("duplicate", F.col("_rn") > 1)])
-    data_cols = [c for c in raw.columns if c != "_rn"]
+    data_cols = [c for c in raw.columns if c not in ("_rn", "_file_path")]
+
+    target_tbl = tbl(ns, name)
+    rejects_tbl = tbl(ns, "rejects")
 
     cond = scope(ts, start, end, full)
-    # NOTE (tuning candidate): good and bad are two separate actions, so the source is read twice.
-    write_scoped(spark, good.select(*data_cols), cfg["table"], ts, cond)
+    write_scoped(spark, good.select(*data_cols), target_tbl, ts, cond)
+
     rejects = bad.select(
         F.lit(name).alias("src"),
         F.col("_reject_reason").alias("reason"),
         F.col(ts).alias("ts"),
         F.to_json(F.struct(*data_cols)).alias("raw_row"),
     )
-    cond_r = scope("ts", start, end, full) & (F.col("src") == name)
-    write_scoped(spark, rejects, REJECTS, "ts", cond_r)
+    cond_r = (F.col("src") == name) if full else (scope("ts", start, end, False) & (F.col("src") == name))
+    write_scoped(spark, rejects, rejects_tbl, "ts", cond_r)
 
-    # Reconcile: every raw row is either curated or rejected-with-a-reason. Nothing else.
     n_raw = raw.count()
-    n_good = spark.table(cfg["table"]).filter(cond).count()
-    n_bad = spark.table(REJECTS).filter(cond_r).count()
+    n_good = spark.table(target_tbl).filter(cond).count()
+    n_bad = spark.table(rejects_tbl).filter(cond_r).count()
     print(f"[{name}] {start} -> {end}: raw {n_raw:,} = curated {n_good:,} + rejected {n_bad:,}")
     if n_raw != n_good + n_bad:
         raise SystemExit(f"RECONCILIATION FAILED for {name}: {n_raw:,} raw rows, {n_good + n_bad:,} accounted for.")
 
 
-def build(spark):
-    for name in SOURCES:
-        build_source(spark, name, HISTORY_START, HISTORY_END, full=True)
+def build(spark, raw_dir, ns):
+    for name in SOURCE_SUBDIRS:
+        build_source(spark, raw_dir, ns, name, HISTORY_START, HISTORY_END, full=True)
 
 
-def month(spark, ym):
-    start = datetime.strptime(ym, "%Y-%m")                        # fails loudly on a bad argument
+def month(spark, raw_dir, ns, ym):
+    start = datetime.strptime(ym, "%Y-%m")
     end = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
     s, e = start.strftime("%Y-%m-%d"), end.strftime("%Y-%m-%d")
     if not (HISTORY_START <= s < HISTORY_END):
         raise SystemExit(f"{ym} is outside the history ({HISTORY_START} to {HISTORY_END}).")
-    for name in SOURCES:
-        build_source(spark, name, s, e, full=False)
+    for name in SOURCE_SUBDIRS:
+        build_source(spark, raw_dir, ns, name, s, e, full=False)
+
+
+# ----------------------------------------------------------------------------
+# REPORT: Spark equivalent of analyst_promo_report.py (Stage E baseline comparison)
+# ----------------------------------------------------------------------------
+def report(spark, raw_dir, ns, mode="as-shipped"):
+    """Run analyst_promo_report.py logic in Spark ('as-shipped' or 'cleaned')."""
+    products = spark.read.schema(PRODUCTS_SCHEMA).parquet(f"{raw_dir}/reference/products.parquet").select("product_id", "category")
+    promos = (
+        spark.read.schema(PROMOS_SCHEMA).option("header", True).csv(f"{raw_dir}/reference/promotions.csv")
+        .withColumn("starts_at_local", F.to_timestamp("starts_at_local", "yyyy-MM-dd HH:mm"))
+        .withColumn("ends_at_local", F.to_timestamp("ends_at_local", "yyyy-MM-dd HH:mm"))
+    )
+
+    if mode == "as-shipped":
+        ev_l = spark.read.schema(LEGACY_EVENTS_SCHEMA).parquet(f"{raw_dir}/clickstream/year=*/month=*").select("event_type", "event_ts", "product_id")
+        ev_p = spark.read.schema(PLATFORM_EVENTS_SCHEMA).parquet(f"{raw_dir}/clickstream/ingest_date=*").select("event_type", "event_ts", "product_id")
+        events = ev_l.unionByName(ev_p)
+        od_era = _discover_era_files(raw_dir, "order_lines")
+        od_l = spark.read.schema(LEGACY_ORDERS_SCHEMA).parquet(*od_era[0][1]).select("order_id", "product_id", "quantity", "unit_price_ghs", "discount_ghs", "order_ts", "status")
+        od_p = spark.read.schema(PLATFORM_ORDERS_SCHEMA).parquet(*od_era[1][1]).select("order_id", "product_id", "quantity", "unit_price_ghs", "discount_ghs", "order_ts", "status")
+        orders = od_l.unionByName(od_p).filter(F.col("status") != "cancelled")
+    else:
+        events = spark.table(tbl(ns, "events")).select("event_type", "event_ts", "product_id")
+        orders = spark.table(tbl(ns, "order_lines")).filter(~F.col("status").isin("cancelled", "returned")).select(
+            "order_id", "product_id", "quantity", "unit_price_ghs", "discount_ghs", "order_ts"
+        )
+
+    ev_cat = events.join(F.broadcast(products), "product_id", "left")
+    od_cat = (
+        orders.join(F.broadcast(products), "product_id", "left")
+        .withColumn("revenue", F.col("quantity") * F.col("unit_price_ghs").cast("double") - F.col("discount_ghs").cast("double"))
+    )
+
+    ev_agg = (
+        promos.alias("p")
+        .join(
+            ev_cat.alias("e"),
+            (F.col("e.event_ts") >= F.col("p.starts_at_local"))
+            & (F.col("e.event_ts") < F.col("p.ends_at_local"))
+            & ((F.col("p.category") == "ALL") | (F.col("e.category") == F.col("p.category"))),
+            "left",
+        )
+        .groupBy("p.promo_code", "p.category", "p.starts_at_local")
+        .agg(
+            F.sum(F.when(F.col("e.event_type") == "page_view", 1).otherwise(0)).alias("views"),
+            F.sum(F.when(F.col("e.event_type") == "cart_add", 1).otherwise(0)).alias("cart_adds"),
+            F.sum(F.when(F.col("e.event_type") == "purchase", 1).otherwise(0)).alias("purchases"),
+        )
+    )
+    od_agg = (
+        promos.alias("p")
+        .join(
+            od_cat.alias("o"),
+            (F.col("o.order_ts") >= F.col("p.starts_at_local"))
+            & (F.col("o.order_ts") < F.col("p.ends_at_local"))
+            & ((F.col("p.category") == "ALL") | (F.col("o.category") == F.col("p.category"))),
+            "left",
+        )
+        .groupBy("p.promo_code")
+        .agg(
+            F.countDistinct("o.order_id").alias("orders"),
+            F.round(F.coalesce(F.sum("o.revenue"), F.lit(0.0)), 2).alias("revenue_ghs"),
+        )
+    )
+    res = (
+        ev_agg.join(od_agg, "promo_code")
+        .withColumn("view_to_buy", F.when(F.col("views") > 0, F.round(F.col("purchases") / F.col("views"), 4)))
+        .orderBy("starts_at_local", "promo_code")
+    )
+    rows = res.collect()
+    print(f"[report:{mode}] computed {len(rows)} promotions; sample:")
+    for r in rows[:5]:
+        print(" ", r.asDict())
 
 
 # ----------------------------------------------------------------------------
 # CORRECTIONS: merge Finance's list, and keep the before/after provable.
 # ----------------------------------------------------------------------------
-def corrections(spark):
-    schema = need(CORRECTIONS_SCHEMA, "corrections schema")
-    on, set_clause = need(MERGE_ON, "MERGE_ON"), need(MERGE_SET, "MERGE_SET")
+def corrections(spark, raw_dir, ns):
+    lines_tbl = tbl(ns, "order_lines")
+    c_raw = (
+        spark.read.schema(CORRECTIONS_SCHEMA)
+        .option("header", True)
+        .csv(f"{raw_dir}/corrections/finance_corrections.csv")
+        .withColumn("raised_on", F.to_date("raised_on", "yyyy-MM-dd"))
+    )
+    n_total = c_raw.count()
+    w = Window.partitionBy("order_id", "line_no").orderBy(F.col("raised_on").desc(), F.col("correct_discount_ghs").desc())
+    c_dedup = c_raw.withColumn("_rn", F.row_number().over(w)).filter(F.col("_rn") == 1).drop("_rn")
+    n_dedup = c_dedup.count()
+    targets = spark.table(lines_tbl)
+    n_unmatched = c_dedup.join(targets, ["order_id", "line_no"], "left_anti").count()
+    n_matched = n_dedup - n_unmatched
+    print(f"[corrections] raw={n_total}, deduped={n_dedup} (dups_removed={n_total - n_dedup}), "
+          f"unmatched={n_unmatched}, matched={n_matched}")
 
-    c = spark.read.schema(schema).parquet(CORRECTIONS_PATH)
-    # TODO / DECISION: the "awkward rows". Look for: the same correction listed twice, two different
-    # corrections for one line, corrections for a line that does not exist. Decide each case, COUNT each
-    # case (a left anti join finds the unmatched ones), and put the counts in data_findings.md.
-    c.createOrReplaceTempView("corr")
+    # Materialize deduped corrections into a small Iceberg staging table so MERGE INTO does not
+    # reference target table or a DataFrame temp view (avoids Spark 4.1 SPARK-54873 TableReference bug).
+    stage_tbl = tbl(ns, "_corr_stage")
+    c_dedup.coalesce(1).writeTo(stage_tbl).using("iceberg").createOrReplace()
 
-    before = current_snapshot(spark, LINES)
-    # Tags protect these two snapshots from snapshot expiry, so time travel still works after maintain().
-    spark.sql(f"ALTER TABLE {LINES} CREATE OR REPLACE TAG pre_corrections AS OF VERSION {before} RETAIN 365 DAYS")
-    spark.sql(f"MERGE INTO {LINES} t USING corr c ON {on} WHEN MATCHED THEN UPDATE SET {set_clause}")
-    after = current_snapshot(spark, LINES)
-    spark.sql(f"ALTER TABLE {LINES} CREATE OR REPLACE TAG post_corrections AS OF VERSION {after} RETAIN 365 DAYS")
+    set_clause = MERGE_SET
+    if "correction_reason" in targets.columns and "correction_reason" not in set_clause:
+        set_clause = f"{set_clause}, t.correction_reason = c.reason"
+
+    before = current_snapshot(spark, lines_tbl)
+    try:
+        spark.sql(f"ALTER TABLE {lines_tbl} CREATE OR REPLACE TAG pre_corrections AS OF VERSION {before} RETAIN 365 DAYS")
+        spark.sql(f"MERGE INTO {lines_tbl} t USING {stage_tbl} c ON {MERGE_ON} WHEN MATCHED THEN UPDATE SET {set_clause}")
+        after = current_snapshot(spark, lines_tbl)
+        spark.sql(f"ALTER TABLE {lines_tbl} CREATE OR REPLACE TAG post_corrections AS OF VERSION {after} RETAIN 365 DAYS")
+    finally:
+        spark.sql(f"DROP TABLE IF EXISTS {stage_tbl} PURGE")
+
     print(f"corrections merged. before={before} after={after}")
-    print(f"Show it:  SELECT ... FROM {LINES} VERSION AS OF 'pre_corrections'   vs   VERSION AS OF 'post_corrections'")
+    print(f"Show it:  SELECT ... FROM {lines_tbl} VERSION AS OF 'pre_corrections'   vs   VERSION AS OF 'post_corrections'")
+
+    cmp_df = spark.sql(f"""
+        SELECT 'pre_corrections' AS tag,
+               COUNT(*) AS lines,
+               SUM(discount_ghs) AS total_discount_ghs,
+               SUM(CASE WHEN status NOT IN ('cancelled', 'returned')
+                        THEN quantity * unit_price_ghs - discount_ghs ELSE 0 END) AS net_revenue_ghs
+        FROM {lines_tbl} VERSION AS OF 'pre_corrections'
+        UNION ALL
+        SELECT 'post_corrections' AS tag,
+               COUNT(*) AS lines,
+               SUM(discount_ghs) AS total_discount_ghs,
+               SUM(CASE WHEN status NOT IN ('cancelled', 'returned')
+                        THEN quantity * unit_price_ghs - discount_ghs ELSE 0 END) AS net_revenue_ghs
+        FROM {lines_tbl} VERSION AS OF 'post_corrections'
+    """)
+    for row in cmp_df.collect():
+        print(" ", row.asDict())
+    if "correction_reason" in targets.columns:
+        rs = spark.sql(
+            f"SELECT correction_reason, COUNT(*) AS n, SUM(discount_ghs) AS disc "
+            f"FROM {lines_tbl} VERSION AS OF 'post_corrections' "
+            f"WHERE correction_reason IS NOT NULL GROUP BY correction_reason"
+        ).collect()
+        for row in rs:
+            print(" ", row.asDict())
 
 
 # ----------------------------------------------------------------------------
 # EVOLVE: the mid-lab change request. Metadata only: no data file is rewritten.
 # ----------------------------------------------------------------------------
-def evolve(spark):
-    spark.sql(f"ALTER TABLE {LINES} ADD COLUMNS (correction_reason string COMMENT 'why this row was corrected')")
-    for t in PARTITION_CHANGE_TABLES:
-        ts = SOURCES["events" if t == EVENTS else "order_lines"]["ts"]
-        # REPLACE (not ADD) so new files are partitioned by day only, rather than month AND day.
+def evolve(spark, raw_dir, ns):
+    lines_tbl = tbl(ns, "order_lines")
+    spark.sql(f"ALTER TABLE {lines_tbl} ADD COLUMNS (correction_reason string COMMENT 'why this row was corrected')")
+    for suffix in PARTITION_CHANGE_TABLES_SUFFIXES:
+        t = tbl(ns, suffix)
+        ts = SOURCE_TS[suffix]
         spark.sql(f"ALTER TABLE {t} REPLACE PARTITION FIELD {OLD_PARTITION_FIELD} WITH day({ts})")
     print("evolved. Now check: row counts unchanged, a query across the boundary is correct, old files untouched.")
 
@@ -264,75 +665,407 @@ def evolve(spark):
 # ----------------------------------------------------------------------------
 # PROMO: the table Nana asked for.
 # ----------------------------------------------------------------------------
-def promo(spark):
-    """Build lake.kk.promo_performance: one row per promotion.
+def promo(spark, raw_dir, ns):
+    """Build lake.<ns>.promo_performance: one row per promotion with comparable-ordinary-day lift."""
+    promos = (
+        spark.read.schema(PROMOS_SCHEMA)
+        .option("header", True)
+        .csv(f"{raw_dir}/reference/promotions.csv")
+        .withColumn("starts_at_local", F.to_timestamp("starts_at_local", "yyyy-MM-dd HH:mm"))
+        .withColumn("ends_at_local", F.to_timestamp("ends_at_local", "yyyy-MM-dd HH:mm"))
+        .filter(
+            F.col("promo_code").isNotNull()
+            & F.col("starts_at_local").isNotNull()
+            & F.col("ends_at_local").isNotNull()
+            & (F.col("ends_at_local") > F.col("starts_at_local"))
+        )
+        .dropDuplicates(["promo_code"])
+    )
+    n_promos = promos.count()
+    products = (
+        spark.read.schema(PRODUCTS_SCHEMA)
+        .parquet(f"{raw_dir}/reference/products.parquet")
+        .select("product_id", "category")
+    )
 
-    Steps (all built-in functions, no UDFs):
-      1. Read marketing's promotion calendar (explicit schema) and clean it.
-      2. For each promotion, from the curated events inside [start, end): views, cart adds,
-         purchases. From curated order lines inside the window: orders, revenue NET of discount.
-      3. DECISION: what are "comparable ordinary days"? (same weekday and same clock window? how many
-         weeks back? exclude days that had any other promotion?) Compute the same metrics there.
-      4. lift = promotion metric vs the comparable-day metric. Beware a window frame that includes
-         the promotion itself, and a join that multiplies rows (check counts after every join).
-      5. Write with writeTo(PROMO).createOrReplace(); it is derived, so a full replace is fine.
-    """
-    raise NotImplementedError("Build the promotion table: see the steps in this docstring and GUIDE.md step 6.")
+    # Comparable ordinary days: same weekday and exact clock window across +/-4 weeks,
+    # bounded to history and excluding any calendar day that hosted any promotion.
+    promo_dates = promos.select(
+        F.explode(
+            F.sequence(
+                F.to_date("starts_at_local"),
+                F.to_date(F.col("ends_at_local") - F.expr("INTERVAL 1 SECOND")),
+            )
+        ).alias("promo_date")
+    ).distinct()
+
+    week_offsets = spark.createDataFrame([(-4,), (-3,), (-2,), (-1,), (1,), (2,), (3,), (4,)], "week_offset int")
+    comp_candidates = (
+        promos.select("promo_code", "category", "starts_at_local", "ends_at_local")
+        .crossJoin(F.broadcast(week_offsets))
+        .withColumn("win_start", F.expr("starts_at_local + make_interval(0, 0, week_offset, 0, 0, 0, 0)"))
+        .withColumn("win_end", F.expr("ends_at_local + make_interval(0, 0, week_offset, 0, 0, 0, 0)"))
+        .filter(
+            (F.col("win_start") >= F.lit(HISTORY_START).cast("timestamp"))
+            & (F.col("win_end") <= F.lit(HISTORY_END).cast("timestamp"))
+        )
+    )
+    comp_windows = (
+        comp_candidates.alias("cw")
+        .join(
+            F.broadcast(promo_dates).alias("pd"),
+            (F.col("pd.promo_date") >= F.to_date("cw.win_start"))
+            & (F.col("pd.promo_date") <= F.to_date(F.col("cw.win_end") - F.expr("INTERVAL 1 SECOND"))),
+            "left_anti",
+        )
+        .select("promo_code", "category", "week_offset", "win_start", "win_end")
+    )
+    comp_counts = comp_windows.groupBy("promo_code").agg(F.count("*").alias("comp_days_used"))
+    assert comp_counts.count() == n_promos, "At least one promotion has zero comparable ordinary days"
+
+    ev_cat = (
+        spark.table(tbl(ns, "events"))
+        .select("event_type", "event_ts", "product_id")
+        .withColumn("ev_date", F.to_date("event_ts"))
+        .join(F.broadcast(products), "product_id", "left")
+    )
+    od_cat = (
+        spark.table(tbl(ns, "order_lines"))
+        .filter(~F.col("status").isin("cancelled", "returned"))
+        .select("order_id", "customer_id", "product_id", "quantity", "unit_price_ghs", "discount_ghs", "order_ts")
+        .withColumn("od_date", F.to_date("order_ts"))
+        .join(F.broadcast(products), "product_id", "left")
+        .withColumn("gross_ghs", (F.col("quantity") * F.col("unit_price_ghs")).cast("decimal(18,2)"))
+        .withColumn("net_ghs", (F.col("quantity") * F.col("unit_price_ghs") - F.col("discount_ghs")).cast("decimal(18,2)"))
+    )
+
+    # Combine promo and comparable ordinary-day windows and explode calendar dates so Spark uses
+    # an equi-join on calendar date (BroadcastHashJoin) instead of BroadcastNestedLoopJoin,
+    # and scans events and order_lines only ONCE each.
+    promo_win = promos.select(
+        "promo_code", "category",
+        F.lit("promo").alias("kind"),
+        F.lit(0).cast("int").alias("week_offset"),
+        F.col("starts_at_local").alias("win_start"),
+        F.col("ends_at_local").alias("win_end"),
+    )
+    comp_win = comp_windows.select(
+        "promo_code", "category",
+        F.lit("comp").alias("kind"),
+        "week_offset", "win_start", "win_end",
+    )
+    all_win_dates = (
+        promo_win.unionByName(comp_win)
+        .withColumn(
+            "win_date",
+            F.explode(F.sequence(F.to_date("win_start"), F.to_date(F.col("win_end") - F.expr("INTERVAL 1 SECOND")))),
+        )
+    )
+
+    ev_agg = (
+        ev_cat.alias("e")
+        .join(
+            F.broadcast(all_win_dates).alias("w"),
+            (F.col("e.ev_date") == F.col("w.win_date"))
+            & (F.col("e.event_ts") >= F.col("w.win_start"))
+            & (F.col("e.event_ts") < F.col("w.win_end"))
+            & ((F.col("w.category") == "ALL") | (F.col("e.category") == F.col("w.category"))),
+            "inner",
+        )
+        .groupBy("w.promo_code")
+        .agg(
+            F.sum(F.when((F.col("w.kind") == "promo") & (F.col("e.event_type") == "page_view"), 1).otherwise(0)).alias("views"),
+            F.sum(F.when((F.col("w.kind") == "promo") & (F.col("e.event_type") == "cart_add"), 1).otherwise(0)).alias("cart_adds"),
+            F.sum(F.when((F.col("w.kind") == "promo") & (F.col("e.event_type") == "purchase"), 1).otherwise(0)).alias("purchases"),
+            F.sum(F.when((F.col("w.kind") == "comp") & (F.col("e.event_type") == "page_view"), 1).otherwise(0)).alias("c_views_sum"),
+            F.sum(F.when((F.col("w.kind") == "comp") & (F.col("e.event_type") == "cart_add"), 1).otherwise(0)).alias("c_carts_sum"),
+            F.sum(F.when((F.col("w.kind") == "comp") & (F.col("e.event_type") == "purchase"), 1).otherwise(0)).alias("c_purchases_sum"),
+        )
+    )
+
+    is_promo = F.col("w.kind") == "promo"
+    is_comp = F.col("w.kind") == "comp"
+    is_retail = F.coalesce(F.col("o.customer_id"), F.lit(-1)) != F.lit(100001)
+    od_agg = (
+        od_cat.alias("o")
+        .join(
+            F.broadcast(all_win_dates).alias("w"),
+            (F.col("o.od_date") == F.col("w.win_date"))
+            & (F.col("o.order_ts") >= F.col("w.win_start"))
+            & (F.col("o.order_ts") < F.col("w.win_end"))
+            & ((F.col("w.category") == "ALL") | (F.col("o.category") == F.col("w.category"))),
+            "inner",
+        )
+        .groupBy("w.promo_code")
+        .agg(
+            F.countDistinct(F.when(is_promo, F.col("o.order_id"))).alias("orders"),
+            F.round(F.coalesce(F.sum(F.when(is_promo, F.col("o.gross_ghs"))), F.lit(0.0)), 2).alias("gross_revenue_ghs"),
+            F.round(F.coalesce(F.sum(F.when(is_promo, F.col("o.discount_ghs"))), F.lit(0.0)), 2).alias("discount_cost_ghs"),
+            F.round(F.coalesce(F.sum(F.when(is_promo, F.col("o.net_ghs"))), F.lit(0.0)), 2).alias("revenue_ghs"),
+            F.countDistinct(F.when(is_promo & is_retail, F.col("o.order_id"))).alias("retail_orders"),
+            F.round(F.coalesce(F.sum(F.when(is_promo & is_retail, F.col("o.discount_ghs"))), F.lit(0.0)), 2).alias("retail_discount_cost_ghs"),
+            F.round(F.coalesce(F.sum(F.when(is_promo & is_retail, F.col("o.net_ghs"))), F.lit(0.0)), 2).alias("retail_revenue_ghs"),
+            F.countDistinct(F.when(is_comp, F.struct(F.col("w.week_offset"), F.col("o.order_id")))).alias("c_orders_sum"),
+            F.round(F.coalesce(F.sum(F.when(is_comp, F.col("o.discount_ghs"))), F.lit(0.0)), 2).alias("c_disc_sum"),
+            F.round(F.coalesce(F.sum(F.when(is_comp, F.col("o.net_ghs"))), F.lit(0.0)), 2).alias("c_rev_sum"),
+            F.countDistinct(F.when(is_comp & is_retail, F.struct(F.col("w.week_offset"), F.col("o.order_id")))).alias("c_ret_orders_sum"),
+            F.round(F.coalesce(F.sum(F.when(is_comp & is_retail, F.col("o.net_ghs"))), F.lit(0.0)), 2).alias("c_ret_rev_sum"),
+        )
+    )
+
+    out = (
+        promos.join(ev_agg, "promo_code", "left")
+        .join(od_agg, "promo_code", "left")
+        .join(comp_counts, "promo_code")
+        .na.fill(0, [
+            "views", "cart_adds", "purchases", "c_views_sum", "c_carts_sum", "c_purchases_sum",
+            "orders", "gross_revenue_ghs", "discount_cost_ghs", "revenue_ghs",
+            "retail_orders", "retail_discount_cost_ghs", "retail_revenue_ghs",
+            "c_orders_sum", "c_disc_sum", "c_rev_sum", "c_ret_orders_sum", "c_ret_rev_sum",
+        ])
+        .withColumn("view_to_buy", F.when(F.col("views") > 0, F.round(F.col("purchases") / F.col("views"), 4)))
+        .withColumn("comp_avg_views", F.round(F.col("c_views_sum") / F.col("comp_days_used"), 1))
+        .withColumn("comp_avg_cart_adds", F.round(F.col("c_carts_sum") / F.col("comp_days_used"), 1))
+        .withColumn("comp_avg_purchases", F.round(F.col("c_purchases_sum") / F.col("comp_days_used"), 1))
+        .withColumn("comp_avg_orders", F.round(F.col("c_orders_sum") / F.col("comp_days_used"), 1))
+        .withColumn("comp_avg_discount_ghs", F.round(F.col("c_disc_sum") / F.col("comp_days_used"), 2))
+        .withColumn("comp_avg_revenue_ghs", F.round(F.col("c_rev_sum") / F.col("comp_days_used"), 2))
+        .withColumn("comp_avg_retail_orders", F.round(F.col("c_ret_orders_sum") / F.col("comp_days_used"), 1))
+        .withColumn("comp_avg_retail_revenue_ghs", F.round(F.col("c_ret_rev_sum") / F.col("comp_days_used"), 2))
+        .withColumn("orders_lift_abs", F.round(F.col("orders") - F.col("comp_avg_orders"), 1))
+        .withColumn("orders_lift_pct", F.when(F.col("comp_avg_orders") > 0, F.round((F.col("orders") / F.col("comp_avg_orders") - 1.0) * 100.0, 1)))
+        .withColumn("revenue_lift_abs_ghs", F.round(F.col("revenue_ghs") - F.col("comp_avg_revenue_ghs"), 2))
+        .withColumn("revenue_lift_pct", F.when(F.col("comp_avg_revenue_ghs") > 0, F.round((F.col("revenue_ghs") / F.col("comp_avg_revenue_ghs") - 1.0) * 100.0, 1)))
+        .withColumn("retail_revenue_lift_ghs", F.round(F.col("retail_revenue_ghs") - F.col("comp_avg_retail_revenue_ghs"), 2))
+        .withColumn("retail_revenue_lift_pct", F.when(F.col("comp_avg_retail_revenue_ghs") > 0, F.round((F.col("retail_revenue_ghs") / F.col("comp_avg_retail_revenue_ghs") - 1.0) * 100.0, 1)))
+        .drop("c_views_sum", "c_carts_sum", "c_purchases_sum", "c_orders_sum", "c_disc_sum", "c_rev_sum", "c_ret_orders_sum", "c_ret_rev_sum")
+        .orderBy("starts_at_local", "promo_code")
+    )
+
+    rows = out.collect()
+    out_count = len(rows)
+    if out_count != n_promos:
+        raise SystemExit(f"PROMO JOIN MULTIPLICATION: expected {n_promos} rows, got {out_count}")
+
+    promo_tbl = tbl(ns, "promo_performance")
+    spark.createDataFrame(rows, out.schema).writeTo(promo_tbl).using("iceberg").createOrReplace()
+    print(f"[promo] wrote {out_count} promotions to {promo_tbl}")
+    for r in rows[:5]:
+        print(" ", r.asDict())
 
 
 # ----------------------------------------------------------------------------
 # MAINTAIN: compaction, snapshot expiry, orphan clean-up, with the effect shown.
 # ----------------------------------------------------------------------------
-def maintain(spark):
+HOT_REWRITE_START = "2026-07-03 00:00:00"  # hot 90 days before HISTORY_END
+
+
+def maintain(spark, raw_dir, ns):
     now = datetime.now()
-    for t in (EVENTS, LINES, REJECTS):
-        short = t.removeprefix(f"{CATALOG}.")          # procedures take 'kk.table', not 'lake.kk.table'
-        stat = lambda: spark.sql(f"SELECT count(*) n, sum(file_size_in_bytes) b FROM {t}.files").first()
+    for suffix in ("events", "order_lines", "rejects"):
+        t = tbl(ns, suffix)
+        short = f"{ns}.{suffix}"
+        stat = lambda: spark.sql(
+            f"SELECT (SELECT count(*) FROM {t}.files) AS n, "
+            f"(SELECT coalesce(sum(file_size_in_bytes), 0) FROM {t}.files) AS b, "
+            f"(SELECT count(*) FROM {t}.snapshots) AS snaps"
+        ).first()
         before = stat()
-        spark.sql(f"CALL {CATALOG}.system.rewrite_data_files(table => '{short}')")
-        # WARNING: expiring snapshots deletes the history behind time travel. Take your before/after
-        # evidence first; tagged snapshots (pre_/post_corrections) are protected.
-        spark.sql(f"""CALL {CATALOG}.system.expire_snapshots(table => '{short}',
-                      older_than => TIMESTAMP '{now:%Y-%m-%d %H:%M:%S}', retain_last => {RETAIN_LAST_SNAPSHOTS})""")
+        # On evolved order_lines (mixed month + day specs), compact only the hot 90 days so
+        # historical month files (~2.8 MB) are not fractured into ~600 tiny daily files.
+        if suffix == "order_lines":
+            rw = spark.sql(
+                f"CALL {CATALOG}.system.rewrite_data_files(table => '{short}', "
+                f"where => \"order_ts >= TIMESTAMP '{HOT_REWRITE_START}'\")"
+            ).first()
+        else:
+            rw = spark.sql(f"CALL {CATALOG}.system.rewrite_data_files(table => '{short}')").first()
+        ex = spark.sql(f"""CALL {CATALOG}.system.expire_snapshots(table => '{short}',
+                      older_than => TIMESTAMP '{now:%Y-%m-%d %H:%M:%S}', retain_last => {RETAIN_LAST_SNAPSHOTS})""").first()
         orphan_cutoff = now - timedelta(hours=ORPHAN_OLDER_THAN_HOURS)
+        dry = spark.sql(f"""CALL {CATALOG}.system.remove_orphan_files(table => '{short}',
+                       older_than => TIMESTAMP '{orphan_cutoff:%Y-%m-%d %H:%M:%S}', dry_run => true)""").collect()
         spark.sql(f"""CALL {CATALOG}.system.remove_orphan_files(table => '{short}',
                       older_than => TIMESTAMP '{orphan_cutoff:%Y-%m-%d %H:%M:%S}')""")
         after = stat()
-        print(f"{t}: files {before.n} -> {after.n}, bytes {before.b:,} -> {after.b:,}")
+        rw_info = rw.asDict() if rw else {}
+        ex_info = ex.asDict() if ex else {}
+        print(f"{t}: files {before.n} -> {after.n}, bytes {before.b:,} -> {after.b:,}, "
+              f"snapshots {before.snaps} -> {after.snaps}, orphan_dry_run={len(dry)}, "
+              f"rewrite={rw_info}, expire={ex_info}")
+
+
+# ----------------------------------------------------------------------------
+# VERIFY (Beyond the brief): automated reconciliation, uniqueness & run_log gate.
+# ----------------------------------------------------------------------------
+def verify(spark, raw_dir, ns):
+    import pyarrow.parquet as pq
+
+    failures = []
+
+    # 1. Check run_log for unclosed 'started' runs (mid-write crash / kill indicator)
+    unclosed = spark.sql(f"""
+        SELECT s.run_id, s.command, s.at
+        FROM {tbl(ns, 'run_log')} s
+        LEFT ANTI JOIN (
+            SELECT DISTINCT run_id FROM {tbl(ns, 'run_log')} WHERE status IN ('ok', 'failed')
+        ) d ON s.run_id = d.run_id
+        WHERE s.status = 'started' AND s.command NOT LIKE 'verify%'
+    """).collect()
+    # Note: the currently executing verify run has status='started' until exit, already excluded.
+    print(f"[verify] unclosed run_log entries: {len(unclosed)}")
+    if unclosed:
+        failures.append(f"unclosed run_log entries: {[r.asDict() for r in unclosed]}")
+
+    # 2. Raw Parquet footer count vs Iceberg (curated + rejected) reconciliation
+    rejects_df = spark.table(tbl(ns, "rejects"))
+    null_reasons = rejects_df.filter(F.col("reason").isNull()).count()
+    print(f"[verify] rejects with NULL reason: {null_reasons}")
+    if null_reasons:
+        failures.append(f"rejects has {null_reasons} rows with NULL reason")
+
+    for src in ("events", "order_lines"):
+        era_groups = _discover_era_files(raw_dir, src)
+        n_raw = sum(pq.read_metadata(f).num_rows for _, files, _ in era_groups for f in files)
+        cur = spark.table(tbl(ns, src))
+        n_cur = cur.count()
+        n_rej = rejects_df.filter(F.col("src") == src).count()
+        delta = n_raw - (n_cur + n_rej)
+        print(f"[verify] {src} reconciliation: raw={n_raw:,}, curated={n_cur:,}, rejected={n_rej:,}, delta={delta}")
+        if delta != 0:
+            failures.append(f"{src} reconciliation mismatch: delta={delta}")
+
+    # 3. 5B streaming contract: primary-key uniqueness in curated tables
+    ev_stats = spark.sql(f"SELECT count(*) AS n, count(DISTINCT event_id) AS d FROM {tbl(ns, 'events')}").first()
+    od_stats = spark.sql(f"SELECT count(*) AS n, count(DISTINCT order_id, line_no) AS d FROM {tbl(ns, 'order_lines')}").first()
+    print(f"[verify] events key uniqueness: rows={ev_stats.n:,}, distinct_event_id={ev_stats.d:,}")
+    print(f"[verify] order_lines key uniqueness: rows={od_stats.n:,}, distinct_(order_id,line_no)={od_stats.d:,}")
+    if ev_stats.n != ev_stats.d:
+        failures.append(f"events duplicate keys: {ev_stats.n - ev_stats.d}")
+    if od_stats.n != od_stats.d:
+        failures.append(f"order_lines duplicate keys: {od_stats.n - od_stats.d}")
+
+    # 4. Corrections tags & promo_performance integrity (when present)
+    refs = {r.name for r in spark.sql(f"SELECT name FROM {tbl(ns, 'order_lines')}.refs").collect()}
+    print(f"[verify] order_lines refs: {sorted(refs)}")
+    if not {"pre_corrections", "post_corrections"}.issubset(refs):
+        failures.append(f"missing correction audit tags in order_lines.refs: {sorted(refs)}")
+    else:
+        tt = spark.sql(f"""
+            SELECT 'pre_corrections' AS tag, COUNT(*) AS rows, SUM(discount_ghs) AS disc
+            FROM {tbl(ns, 'order_lines')} VERSION AS OF 'pre_corrections'
+            UNION ALL
+            SELECT 'post_corrections' AS tag, COUNT(*) AS rows, SUM(discount_ghs) AS disc
+            FROM {tbl(ns, 'order_lines')} VERSION AS OF 'post_corrections'
+        """).collect()
+        for r in tt:
+            print(" ", r.asDict())
+
+    promo_tbl = tbl(ns, "promo_performance")
+    if spark.catalog.tableExists(promo_tbl):
+        pr = spark.sql(f"SELECT count(*) AS n, count(DISTINCT promo_code) AS d FROM {promo_tbl}").first()
+        print(f"[verify] promo_performance: rows={pr.n}, distinct_promo_code={pr.d}")
+        if pr.n != pr.d or pr.n == 0:
+            failures.append(f"promo_performance integrity error: rows={pr.n}, distinct={pr.d}")
+
+    if failures:
+        raise SystemExit("VERIFY FAILED:\n  - " + "\n  - ".join(failures))
+    print("[verify] ALL CHECKS PASSED")
 
 
 # ----------------------------------------------------------------------------
 # ENTRY POINT: runs a command, times it, and logs started / ok / failed.
 # ----------------------------------------------------------------------------
-COMMANDS = {"build": build, "month": month, "corrections": corrections,
-            "evolve": evolve, "promo": promo, "maintain": maintain}
+COMMANDS = {
+    "build": build,
+    "month": month,
+    "report": report,
+    "corrections": corrections,
+    "evolve": evolve,
+    "promo": promo,
+    "maintain": maintain,
+    "verify": verify,
+}
 
 
-def log_run(spark, run_id, label, status, seconds=None):
-    spark.sql(f"CREATE TABLE IF NOT EXISTS {RUN_LOG} (run_id string, command string, status string, "
+RESULTS_DIR = "/home/jovyan/work/results"          # host: work/results
+MACHINE = "Spark container: 4 CPUs / 6 GB"
+
+
+class _Tee:
+    def __init__(self, *streams):
+        self.streams = streams
+
+    def write(self, s):
+        for st in self.streams:
+            st.write(s)
+
+    def flush(self):
+        for st in self.streams:
+            st.flush()
+
+
+def start_results(label, raw_dir, ns):
+    os.makedirs(RESULTS_DIR, exist_ok=True)
+    now = datetime.now()
+    safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in label)
+    dataset = os.path.basename(raw_dir.rstrip("/")) or raw_dir
+    f = open(f"{RESULTS_DIR}/{now:%Y%m%d_%H%M%S}_{safe}.txt", "w", buffering=1)
+    f.write(
+        f"command: {label}\nstarted: {now.isoformat(timespec='seconds')}\n"
+        f"machine: {MACHINE}\ndataset: {dataset} ({raw_dir}, ns={ns})\n\n"
+    )
+    sys.stdout = _Tee(sys.__stdout__, f)
+    return f
+
+
+def log_run(spark, ns, run_id, label, status, seconds=None):
+    run_log = tbl(ns, "run_log")
+    spark.sql(f"CREATE TABLE IF NOT EXISTS {run_log} (run_id string, command string, status string, "
               f"at timestamp, seconds double) USING iceberg")
     row = [(run_id, label, status, datetime.now(), seconds)]
     spark.createDataFrame(row, "run_id string, command string, status string, at timestamp, seconds double") \
-         .writeTo(RUN_LOG).append()
+         .writeTo(run_log).append()
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:
+    ap = argparse.ArgumentParser(add_help=False)
+    ap.add_argument("--data", default=RAW)
+    ap.add_argument("--ns", default=NS)
+    ap.add_argument("--mode", default="as-shipped")
+    parsed, rest = ap.parse_known_args()
+    if not rest or rest[0] not in COMMANDS:
         raise SystemExit(__doc__)
-    cmd, args = sys.argv[1], sys.argv[2:]
-    spark = get_spark()
-    spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {CATALOG}.{NS}")
-    run_id, label = uuid.uuid4().hex[:8], " ".join(sys.argv[1:])
-    log_run(spark, run_id, label, "started")
+
+    cmd, args = rest[0], rest[1:]
+    label = " ".join(rest) + (f" [ns={parsed.ns}]" if parsed.ns != NS else "")
+    f = start_results(label, parsed.data, parsed.ns)
     t0 = time.perf_counter()
+    status = "ok"
     try:
-        COMMANDS[cmd](spark, *args)
-    except BaseException:
-        log_run(spark, run_id, label, "failed", time.perf_counter() - t0)
+        spark = get_spark(f"kk-05a-{cmd}")
+        spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {CATALOG}.{parsed.ns}")
+        run_id = uuid.uuid4().hex[:8]
+        log_run(spark, parsed.ns, run_id, label, "started")
+        try:
+            if cmd == "report":
+                COMMANDS[cmd](spark, parsed.data, parsed.ns, parsed.mode)
+            else:
+                COMMANDS[cmd](spark, parsed.data, parsed.ns, *args)
+        except BaseException as e:
+            log_run(spark, parsed.ns, run_id, label, "failed", time.perf_counter() - t0)
+            raise
+        secs = time.perf_counter() - t0
+        log_run(spark, parsed.ns, run_id, label, "ok", secs)
+        print(f"{label}: {secs:.1f} s")
+    except BaseException as e:
+        status = "failed"
+        print(f"error: {e!r}")
         raise
-    secs = time.perf_counter() - t0
-    log_run(spark, run_id, label, "ok", secs)
-    print(f"{label}: {secs:.1f} s")
+    finally:
+        print(f"\nstatus: {status}\nseconds: {time.perf_counter() - t0:.1f}")
+        sys.stdout = sys.__stdout__
+        f.close()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,14 @@
+command: corrections
+started: 2026-12-16T09:07:26
+machine: Spark container: 4 CPUs / 6 GB
+dataset: history (/home/jovyan/data/history, ns=kk)
+
+[corrections] raw=1891, deduped=1889 (dups_removed=2), unmatched=5, matched=1884
+corrections merged. before=7618485731966775934 after=2334496908694374265
+Show it:  SELECT ... FROM lake.kk.order_lines VERSION AS OF 'pre_corrections'   vs   VERSION AS OF 'post_corrections'
+  {'tag': 'pre_corrections', 'lines': 5089479, 'total_discount_ghs': Decimal('113329123.69'), 'net_revenue_ghs': Decimal('5822710682.59'), 'corrected_lines': 0}
+  {'tag': 'post_corrections', 'lines': 5089479, 'total_discount_ghs': Decimal('113676706.20'), 'net_revenue_ghs': Decimal('5822403556.78'), 'corrected_lines': 1884}
+corrections: 33.9 s
+
+status: ok
+seconds: 34.1

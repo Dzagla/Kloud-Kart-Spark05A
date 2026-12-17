@@ -1,0 +1,10 @@
+command: evolve
+started: 2026-12-16T13:02:54
+machine: Spark container: 4 CPUs / 6 GB
+dataset: history (/home/jovyan/data/history, ns=kk)
+
+evolved. Now check: row counts unchanged, a query across the boundary is correct, old files untouched.
+evolve: 14.1 s
+
+status: ok
+seconds: 14.4
