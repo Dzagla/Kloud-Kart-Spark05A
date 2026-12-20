@@ -219,7 +219,7 @@ MERGE_SET = "t.discount_ghs = c.correct_discount_ghs"
 PARTITION_CHANGE_TABLES_SUFFIXES = ["order_lines"]
 OLD_PARTITION_FIELD = "order_ts_month"
 
-RETAIN_LAST_SNAPSHOTS = 5
+RETAIN_LAST_SNAPSHOTS = 2
 ORPHAN_OLDER_THAN_HOURS = 24
 
 
@@ -504,6 +504,45 @@ def month(spark, raw_dir, ns, ym):
         raise SystemExit(f"{ym} is outside the history ({HISTORY_START} to {HISTORY_END}).")
     for name in SOURCE_SUBDIRS:
         build_source(spark, raw_dir, ns, name, s, e, full=False)
+
+    # Preserve Finance corrections if they have already been applied to order_lines:
+    # re-apply only the corrections matching orders in [s, e) without altering pre_corrections.
+    lines_tbl = tbl(ns, "order_lines")
+    corr_csv = f"{raw_dir}/corrections/finance_corrections.csv"
+    refs = {r.name for r in spark.sql(f"SELECT name FROM {lines_tbl}.refs").collect()}
+    targets = spark.table(lines_tbl)
+    has_corr = ("post_corrections" in refs) or (
+        "correction_reason" in targets.columns
+        and targets.filter(F.col("correction_reason").isNotNull()).limit(1).count() > 0
+    )
+    if has_corr and os.path.exists(corr_csv):
+        c_raw = (
+            spark.read.schema(CORRECTIONS_SCHEMA)
+            .option("header", True)
+            .csv(corr_csv)
+            .withColumn("raised_on", F.to_date("raised_on", "yyyy-MM-dd"))
+        )
+        w = Window.partitionBy("order_id", "line_no").orderBy(F.col("raised_on").desc(), F.col("correct_discount_ghs").desc())
+        c_dedup = c_raw.withColumn("_rn", F.row_number().over(w)).filter(F.col("_rn") == 1).drop("_rn")
+        month_targets = targets.filter(scope("order_ts", s, e, False)).select("order_id", "line_no")
+        c_month = c_dedup.join(month_targets, ["order_id", "line_no"], "inner")
+        n_month_corr = c_month.count()
+        if n_month_corr == 0:
+            print(f"[month] 0 Finance corrections in {ym}; post_corrections remains current.")
+            return
+        stage_tbl = tbl(ns, "_corr_stage")
+        c_month.coalesce(1).writeTo(stage_tbl).using("iceberg").createOrReplace()
+        set_clause = MERGE_SET
+        if "correction_reason" in targets.columns and "correction_reason" not in set_clause:
+            set_clause = f"{set_clause}, t.correction_reason = c.reason"
+        try:
+            spark.sql(f"MERGE INTO {lines_tbl} t USING {stage_tbl} c ON {MERGE_ON} WHEN MATCHED THEN UPDATE SET {set_clause}")
+            after = current_snapshot(spark, lines_tbl)
+            if "post_corrections" in refs:
+                spark.sql(f"ALTER TABLE {lines_tbl} CREATE OR REPLACE TAG post_corrections AS OF VERSION {after} RETAIN 365 DAYS")
+        finally:
+            spark.sql(f"DROP TABLE IF EXISTS {stage_tbl} PURGE")
+        print(f"[month] preserved {n_month_corr:,} Finance correction(s) in {ym} (snapshot={after})")
 
 
 # ----------------------------------------------------------------------------
@@ -903,10 +942,14 @@ def maintain(spark, raw_dir, ns):
         if suffix == "order_lines":
             rw = spark.sql(
                 f"CALL {CATALOG}.system.rewrite_data_files(table => '{short}', "
-                f"where => \"order_ts >= TIMESTAMP '{HOT_REWRITE_START}'\")"
+                f"where => \"order_ts >= TIMESTAMP '{HOT_REWRITE_START}'\", "
+                f"options => map('min-input-files', '2'))"
             ).first()
         else:
-            rw = spark.sql(f"CALL {CATALOG}.system.rewrite_data_files(table => '{short}')").first()
+            rw = spark.sql(
+                f"CALL {CATALOG}.system.rewrite_data_files(table => '{short}', "
+                f"options => map('min-input-files', '2'))"
+            ).first()
         ex = spark.sql(f"""CALL {CATALOG}.system.expire_snapshots(table => '{short}',
                       older_than => TIMESTAMP '{now:%Y-%m-%d %H:%M:%S}', retain_last => {RETAIN_LAST_SNAPSHOTS})""").first()
         orphan_cutoff = now - timedelta(hours=ORPHAN_OLDER_THAN_HOURS)

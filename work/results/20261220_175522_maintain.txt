@@ -1,0 +1,12 @@
+command: maintain
+started: 2026-12-20T17:55:22
+machine: Spark container: 4 CPUs / 6 GB
+dataset: history (/home/jovyan/data/history, ns=kk)
+
+lake.kk.events: files 24 -> 24, bytes 1,949,869,816 -> 1,949,869,816, snapshots 4 -> 2, orphan_dry_run=0, rewrite={'rewritten_data_files_count': 0, 'added_data_files_count': 0, 'rewritten_bytes_count': 0, 'failed_data_files_count': 0, 'removed_delete_files_count': 0}, expire={'deleted_data_files_count': 5, 'deleted_position_delete_files_count': 0, 'deleted_equality_delete_files_count': 0, 'deleted_manifest_files_count': 3, 'deleted_manifest_lists_count': 2, 'deleted_statistics_files_count': 0}
+lake.kk.order_lines: files 172 -> 172, bytes 73,274,610 -> 73,274,610, snapshots 6 -> 4, orphan_dry_run=0, rewrite={'rewritten_data_files_count': 0, 'added_data_files_count': 0, 'rewritten_bytes_count': 0, 'failed_data_files_count': 0, 'removed_delete_files_count': 0}, expire={'deleted_data_files_count': 30, 'deleted_position_delete_files_count': 0, 'deleted_equality_delete_files_count': 0, 'deleted_manifest_files_count': 3, 'deleted_manifest_lists_count': 2, 'deleted_statistics_files_count': 0}
+lake.kk.rejects: files 4 -> 4, bytes 22,299,521 -> 22,299,521, snapshots 6 -> 2, orphan_dry_run=0, rewrite={'rewritten_data_files_count': 0, 'added_data_files_count': 0, 'rewritten_bytes_count': 0, 'failed_data_files_count': 0, 'removed_delete_files_count': 0}, expire={'deleted_data_files_count': 1, 'deleted_position_delete_files_count': 0, 'deleted_equality_delete_files_count': 0, 'deleted_manifest_files_count': 2, 'deleted_manifest_lists_count': 4, 'deleted_statistics_files_count': 0}
+maintain: 55.1 s
+
+status: ok
+seconds: 55.3

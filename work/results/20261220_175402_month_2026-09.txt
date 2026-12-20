@@ -1,0 +1,14 @@
+command: month 2026-09
+started: 2026-12-20T17:54:02
+machine: Spark container: 4 CPUs / 6 GB
+dataset: history (/home/jovyan/data/history, ns=kk)
+
+[events] drift check OK: 9,229 files verified in 1.41s
+[events] 2026-09-01 -> 2026-10-01: raw 5,429,284 = curated 5,429,284 + rejected 0
+[order_lines] drift check OK: 25 files verified in 0.01s
+[order_lines] 2026-09-01 -> 2026-10-01: raw 256,672 = curated 256,672 + rejected 0
+[month] 0 Finance corrections in 2026-09; post_corrections remains current.
+month 2026-09: 75.4 s
+
+status: ok
+seconds: 75.7

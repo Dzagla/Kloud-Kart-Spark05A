@@ -1,0 +1,20 @@
+command: verify
+started: 2026-12-20T17:56:23
+machine: Spark container: 4 CPUs / 6 GB
+dataset: history (/home/jovyan/data/history, ns=kk)
+
+[verify] unclosed run_log entries: 0
+[verify] rejects with NULL reason: 0
+[verify] events reconciliation: raw=107,923,388, curated=107,493,310, rejected=430,078, delta=0
+[verify] order_lines reconciliation: raw=5,310,290, curated=5,089,479, rejected=220,811, delta=0
+[verify] events key uniqueness: rows=107,493,310, distinct_event_id=107,493,310
+[verify] order_lines key uniqueness: rows=5,089,479, distinct_(order_id,line_no)=5,089,479
+[verify] order_lines refs: ['main', 'post_corrections', 'pre_corrections']
+  {'tag': 'pre_corrections', 'rows': 5089479, 'disc': Decimal('113329123.69')}
+  {'tag': 'post_corrections', 'rows': 5089479, 'disc': Decimal('113676706.20')}
+[verify] promo_performance: rows=74, distinct_promo_code=74
+[verify] ALL CHECKS PASSED
+verify: 141.1 s
+
+status: ok
+seconds: 141.4

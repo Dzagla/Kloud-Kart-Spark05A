@@ -1,0 +1,38 @@
+command: _prove_gaps.py
+started: 2026-12-20T17:49:34
+machine: Spark container: 4 CPUs / 6 GB
+
+=== 1. EXACT +1H APP CLOCK-BUG DENOMINATOR ===
+14m app volume: {'app_lines_14m': 1274221, 'app_orders_14m': 724648, 'app_promo_lines_14m': 78833}
+FS2511A clock-fix comparison: {'fs2511a_fixed_app_orders': 981, 'fs2511a_raw_app_orders': 584, 'fs2511a_fixed_all_orders': 2243, 'fs2511a_raw_all_orders': 1846}
+
+=== 2. PARITY PROOF: month 2025-03 == FULL BUILD SLICE ===
+[events] drift check OK: 9,198 files verified in 5.74s
+[events] 2024-10-01 -> 2026-10-01: raw 2,165,073 = curated 2,156,785 + rejected 8,288
+[order_lines] drift check OK: 25 files verified in 0.02s
+[order_lines] 2024-10-01 -> 2026-10-01: raw 106,023 = curated 101,727 + rejected 4,296
+[events] drift check OK: 9,198 files verified in 1.45s
+[events] 2024-10-01 -> 2026-10-01: raw 2,165,073 = curated 2,156,785 + rejected 8,288
+[order_lines] drift check OK: 25 files verified in 0.02s
+[order_lines] 2024-10-01 -> 2026-10-01: raw 106,023 = curated 101,727 + rejected 4,296
+[events] drift check OK: 9,198 files verified in 1.12s
+[events] 2025-03-01 -> 2025-04-01: raw 75,008 = curated 75,008 + rejected 0
+[order_lines] drift check OK: 25 files verified in 0.01s
+[order_lines] 2025-03-01 -> 2025-04-01: raw 3,534 = curated 3,534 + rejected 0
+Untouched events files identical: True (23 files)
+Untouched order_lines files identical: True (23 files)
+Latest snapshot summary: events={'operation': 'overwrite', 'parts': '1'}, order_lines={'operation': 'overwrite', 'parts': '1'}
+Row-for-row diff (events 2025-03 full vs month): exceptAll_ab=0, exceptAll_ba=0
+Row-for-row diff (order_lines 2025-03 full vs month): exceptAll_ab=0, exceptAll_ba=0
+
+=== 3. DRILL 2 TEST: CHANGED COLUMN CAUGHT BY check_drift() ===
+Drill 2 exit code: 1
+  error: SystemExit("SCHEMA DRIFT in 'events': 1 file(s) differ from expected era schema.\n  [platform] /tmp/kk_drill2_data/clickstream/ingest_date=2026-10-15/part-drifted.parquet: missing=['price_pesewas'], unexpected=['unit_price_pesewas']\nNothing was written.")
+  SCHEMA DRIFT in 'events': 1 file(s) differ from expected era schema.
+    [platform] /tmp/kk_drill2_data/clickstream/ingest_date=2026-10-15/part-drifted.parquet: missing=['price_pesewas'], unexpected=['unit_price_pesewas']
+  Nothing was written.
+lake.kk.events max(committed_at) unchanged: True (2026-12-19 23:16:46.570000)
+Latest failed run_log row: {'run_id': '70e09f51', 'command': 'month 2026-09', 'status': 'failed', 'secs': 15.4, 'at': datetime.datetime(2026, 12, 20, 17, 52, 21, 998724)}
+
+status: ok
+saved: /home/jovyan/work/results/20261220_174934_parity_and_drill2_proof.txt

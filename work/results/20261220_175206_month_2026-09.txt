@@ -1,0 +1,9 @@
+command: month 2026-09
+started: 2026-12-20T17:52:06
+machine: Spark container: 4 CPUs / 6 GB
+dataset: kk_drill2_data (/tmp/kk_drill2_data, ns=kk)
+
+error: SystemExit("SCHEMA DRIFT in 'events': 1 file(s) differ from expected era schema.\n  [platform] /tmp/kk_drill2_data/clickstream/ingest_date=2026-10-15/part-drifted.parquet: missing=['price_pesewas'], unexpected=['unit_price_pesewas']\nNothing was written.")
+
+status: failed
+seconds: 15.7
